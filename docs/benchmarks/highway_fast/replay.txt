@@ -1,0 +1,2 @@
+baseline: 30 steps, return 22.153555 (Success)
+gnn: 30 steps, return 22.020221 (Success)

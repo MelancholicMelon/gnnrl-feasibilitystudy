@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inside Simple Spread · Standard RL vs. Graph RL</title>
+  <meta name="description" content="Ten reinforcement learning benchmarks with replays, trained weights, and a look inside each network.">
+  <link rel="stylesheet" href="../../site.css">
+  <script defer src="../../site.js"></script>
+  <link rel="stylesheet" href="../../network.css">
+  <script defer src="../../network.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header"><nav class="wrap" aria-label="Main navigation">
+    <a class="wordmark" href="../../index.html">RL and graph networks</a>
+    <div><a href="../../index.html#benchmarks">Benchmarks</a><a href="https://github.com/MelancholicMelon/gnnrl-feasibilitystudy">GitHub</a></div>
+  </nav></header>
+  <main id="content" class="wrap">
+    <a class="back" href="index.html">← Simple Spread benchmark</a>
+    <section class="detail-head network-heading">
+      <h1>Inside Simple Spread</h1>
+      <p>Each frame shows the state just before the move. The reward beside it comes from taking that move.</p>
+      <p id="trace-source" class="metadata"></p>
+    </section>
+    <p id="trace-status" role="status">Loading the episode…</p>
+    <noscript><p>Enable JavaScript to browse the trace, or download the recorded data below.</p></noscript>
+    <div id="trace" hidden>
+      <div class="trace-controls">
+        <label class="trace-range" for="trace-step"><output id="trace-count" for="trace-step">Decision 1</output>
+          <input id="trace-step" type="range" min="1" max="1" value="1">
+        </label>
+        <div class="trace-buttons">
+          <button id="trace-prev" type="button">Previous</button>
+          <button id="trace-next" type="button">Next</button>
+          <button id="trace-play" type="button">Play</button>
+        </div>
+        <label id="trace-agent-control" hidden>View agent <select id="trace-agent"></select></label>
+      </div>
+      <p class="trace-guide">Switch agents without moving the decision slider. Open Observation to see what changes, or Edge messages to see what one node sends to another.</p>
+      <div class="trace-comparison" id="trace-comparison"></div>
+      <p class="trace-note">The agents start from the same state. Once they take different actions, they may see different things. Each layer keeps its own color scale, so check the numbers when comparing across layers.</p>
+    </div>
+    <section class="reading trace-download">
+      <h2>Record your own trace</h2>
+      <p>With the virtual environment active, run these from the repo root and open <a href="http://localhost:8001/network.html">localhost:8001/network.html</a>. Add <code>--env-seed</code> to the first command to try a different start.</p>
+      <div class="code"><pre><code>python tools/network_trace.py simple_spread --output runs/simple_spread-trace
+python3 -m http.server 8001 --directory runs/simple_spread-trace</code></pre><button type="button" data-copy>Copy</button></div>
+      <p><a href="network.json" download>Download the trace data</a> · <a href="https://github.com/MelancholicMelon/gnnrl-feasibilitystudy/blob/HEAD/tools/network_trace.py">Recorder source</a></p>
+    </section>
+  </main>
+  <footer class="wrap site-footer"><a href="../../index.html#quick-start">Quick start</a>
+    <a href="https://github.com/MelancholicMelon/gnnrl-feasibilitystudy/blob/HEAD/docs/implementation.md">Implementation guide</a></footer>
+</body>
+</html>

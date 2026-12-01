@@ -1,0 +1,3 @@
+benchmark,environment,algorithm,variant,seeds,parameters,final_return_mean,final_return_seed_sd,mean_training_seconds,selected_test_return_mean,selected_test_return_seed_sd,final_test_return_mean,final_test_return_seed_sd,selected_test_success_rate,selected_test_collision_rate
+highway_fast,highway-fast-v0,dqn,baseline,5,73733,18.578421,3.679979,549.879,19.357512,2.983005,17.496763,2.878113,0.710000,0.290000
+highway_fast,highway-fast-v0,dqn,gnn,5,11525,18.761339,3.586974,549.646,20.640223,0.742852,17.689495,2.960199,0.880000,0.120000

@@ -1,0 +1,78 @@
+[cartpole]
+env = "CartPole-v1"
+family = "classic"
+algorithm = "ppo"
+steps = 100000
+features = [[0, 1], [2, 3]]
+training = { rollout_ticks = 32, batch_size = 256, gamma = 0.98, gae_lambda = 0.8, epochs = 20, entropy_coef = 0.0, learning_rate = 0.001, anneal_clip = true }
+
+[acrobot]
+env = "Acrobot-v1"
+family = "classic"
+algorithm = "dqn"
+steps = 100000
+features = [[0, 1, 4], [2, 3, 5]]
+mlp_width = 256
+graph_node_width = 96
+graph_width = 256
+test_seed_start = 50000
+training = { learning_rate = 0.00063, learning_starts = 1000, batch_size = 128, target_frequency = 250, epsilon_end = 0.1, epsilon_fraction = 0.12 }
+
+[minigrid_empty]
+env = "MiniGrid-Empty-8x8-v0"
+family = "grid"
+algorithm = "ppo"
+steps = 200000
+
+[minigrid_dynamic_obstacles]
+env = "MiniGrid-Dynamic-Obstacles-8x8-v0"
+family = "grid"
+algorithm = "ppo"
+steps = 500000
+training = { entropy_coef = 0.02, learning_rate = 0.0005 }
+
+[minigrid_doorkey]
+env = "MiniGrid-DoorKey-6x6-v0"
+family = "grid"
+algorithm = "ppo"
+steps = 1000000
+training = { entropy_coef = 0.02, learning_rate = 0.0005 }
+
+[highway_fast]
+env = "highway-fast-v0"
+family = "traffic"
+algorithm = "dqn"
+steps = 40000
+mlp_width = 256
+training = { gamma = 0.8, learning_rate = 0.0005, replay_capacity = 15000, learning_starts = 200, batch_size = 32, train_frequency = 1, target_frequency = 50, epsilon_fraction = 0.20 }
+
+[highway_merge]
+env = "merge-v1"
+family = "traffic"
+algorithm = "dqn"
+steps = 60000
+mlp_width = 128
+training = { gamma = 0.95, learning_rate = 0.0005, train_frequency = 1, target_frequency = 200 }
+
+[highway_intersection]
+env = "intersection-v2"
+family = "traffic"
+algorithm = "dqn"
+steps = 80000
+test_seed_start = 70000
+training = { gamma = 0.95, learning_rate = 0.0003, train_frequency = 1, target_frequency = 512, replay_capacity = 20000, epsilon_fraction = 0.5, learning_starts = 500 }
+
+[reacher]
+env = "Reacher-v5"
+family = "reacher"
+algorithm = "ppo"
+steps = 1000000
+features = [[0, 2, 6, -1], [1, 3, 7, -1], [4, 5, 8, 9]]
+training = { gamma = 0.95, epochs = 8, log_std_init = -1.0 }
+
+[simple_spread]
+env = "simple_spread_v4"
+family = "spread"
+algorithm = "ippo"
+steps = 1500000
+training = { gamma = 0.95, epochs = 6, entropy_coef = 0.015 }

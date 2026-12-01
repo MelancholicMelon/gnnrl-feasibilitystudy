@@ -1,0 +1,2 @@
+baseline: 25 steps, return -17.672700 (Episode complete)
+gnn: 25 steps, return -20.080600 (Episode complete)

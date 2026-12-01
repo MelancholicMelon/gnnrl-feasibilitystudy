@@ -1,0 +1,3 @@
+benchmark,environment,algorithm,variant,seeds,parameters,final_return_mean,final_return_seed_sd,mean_training_seconds,selected_test_return_mean,selected_test_return_seed_sd,final_test_return_mean,final_test_return_seed_sd,selected_test_success_rate,selected_test_collision_rate
+cartpole,CartPole-v1,ppo,baseline,5,4675,497.160000,6.350433,10.326,500.000000,0.000000,496.990000,6.730565,1.000000,
+cartpole,CartPole-v1,ppo,gnn,5,11299,497.710000,5.120596,15.815,500.000000,0.000000,491.420000,19.185463,1.000000,

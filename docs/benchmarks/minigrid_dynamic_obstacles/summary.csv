@@ -1,0 +1,3 @@
+benchmark,environment,algorithm,variant,seeds,parameters,final_return_mean,final_return_seed_sd,mean_training_seconds,selected_test_return_mean,selected_test_return_seed_sd,final_test_return_mean,final_test_return_seed_sd,selected_test_success_rate,selected_test_collision_rate
+minigrid_dynamic_obstacles,MiniGrid-Dynamic-Obstacles-8x8-v0,ppo,baseline,5,108828,0.937984,0.002704,390.531,0.941781,0.004590,0.942484,0.004155,1.000000,
+minigrid_dynamic_obstacles,MiniGrid-Dynamic-Obstacles-8x8-v0,ppo,gnn,5,9780,0.937035,0.005124,487.711,0.944172,0.002519,0.943996,0.001863,1.000000,
