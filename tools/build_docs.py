@@ -19,46 +19,67 @@ from run_matrix import LAYOUT_FAMILIES, LAYOUT_SEEDS, ROOT, TEST_SEED_START, VAR
 
 REPOSITORY = "https://github.com/MelancholicMelon/gnnrl-feasibilitystudy"
 TOPICS = {
-    "cartpole": ("CartPole", "Balance a pole by moving a cart along a track.",
-                 "The first pushes go in opposite directions. Both poles stay up for 500 steps."),
-    "acrobot": ("Acrobot", "Swing two linked arms until the tip reaches the line.",
-                "Only the second joint has a motor. Watch the arm swing back and forth below the line to build up speed."),
-    "minigrid_empty": ("MiniGrid Empty", "Find the green goal in an empty room.",
-                      "Both agents take the same 11 actions here. The red triangle turns in place before it moves in the new direction."),
-    "minigrid_dynamic_obstacles": ("MiniGrid Dynamic Obstacles", "Reach the goal while the blue obstacles move.",
-                                  "The blue balls can move even when the red triangle only turns in place. Watch the space directly ahead of it."),
     "minigrid_doorkey": ("MiniGrid DoorKey", "Pick up a key, open the door, and reach the goal.",
                         "The agents approach the key from different sides. When the key disappears, they have it. Watch for the gap in the wall when they open the door."),
     "highway_fast": ("Highway Fast", "Keep moving on a multilane road without hitting another car.",
                     "Follow the car with the white ring. A single action can take several frames in the GIF."),
-    "highway_merge": ("Highway Merge", "Pass the ramp while other cars merge into traffic.",
-                     "Follow the ring as the car approaches the ramp. Both policies choose Slower twice. The graph policy chooses it a third time."),
     "highway_intersection": ("Highway Intersection", "Cross an intersection with traffic from other directions.",
                             "The conventional policy waits at first. The graph policy speeds up right away. The ring marks the car each policy controls."),
-    "reacher": ("Reacher", "Move a two-joint arm toward the target.",
-                "Watch the gap between the tip of the arm and the orange target. The shoulder and elbow each get their own torque."),
     "simple_spread": ("Simple Spread", "Send three agents to cover three landmarks.",
                       "The colored dots are agents. The pale rings are the spots they're trying to cover. Watch who heads for the same ring."),
     "graph_routing": ("Graph Routing", "Reach a destination on a new ten-node road map.",
                       "Follow the blue trail. The gold node is the destination, and the numbered rust dots are the exits you can take next."),
     "job_assignment": ("Job Assignment", "Assign six workers to six jobs for the highest total payoff.",
                        "Each row is a worker and each column is a job. A large payoff now can use up a job another worker needs later."),
+    "sensor_placement": ("Sensor Placement", "Cover as much demand as possible with three sensors.",
+                         "A sensor covers its own site and nearby sites. Watch how much new ground each choice covers."),
+    "relay_repair": ("Relay Repair", "Bring three relays back online to reconnect customers.",
+                     "The source is marked S. A repair can be worth very little until a second relay connects it to the source."),
+    "task_scheduling": ("Task Scheduling", "Choose five tasks in order while respecting prerequisites.",
+                        "Follow the arrows to see which tasks are unlocked. A task earns more when it is finished earlier."),
+    "conflict_selection": ("Conflict Selection", "Pick the highest-value set of compatible projects.",
+                           "Choosing a project blocks every project linked to it. Watch which options disappear after a big pick."),
 }
 TRACE_TIPS = {
-    "cartpole": "Click Pole on the graph. Node embedding shows the pole's own features. Neighbor mean shows the values it gets from the cart.",
-    "acrobot": "Select First link and open Neighbor mean. The passive joint has no motor, but its measurements still help the network pick a torque for the second joint.",
-    "minigrid_empty": "Use the orange outline to find the agent's cell. Compare Convolution 1 on the left with Update 1 on the graph. Try the same cell on both sides.",
-    "minigrid_dynamic_obstacles": "Pick a square one of the blue balls crosses. Leave that square selected and step forward to see how its activations change.",
     "minigrid_doorkey": "Watch for Pickup in the action readout. Step once to see the key disappear, then pick its old cell and check how the Observation row changed.",
     "highway_fast": "Select E to inspect the controlled car. Open Neighbor mean to see the average of the embeddings from the cars linked to it.",
-    "highway_merge": "Watch the lines around E as the cars approach the ramp. Open Q-values on both sides to see when slowing down moves to the top of the list.",
     "highway_intersection": "Open Attention weights on the left and switch between the two heads. Then step forward and watch the links change on the right.",
-    "reacher": "Click Actor mean to see the two torques the policy asks for. Then select Target on the graph and inspect Node features to see what the target node knows.",
     "simple_spread": "Switch agents without moving the decision slider. Open Observation to see what changes, or Edge messages to see what one node sends to another.",
     "graph_routing": "Select the goal node, then a node a few roads away. Step through Incoming 1, 2, and 3 to see what each round reads from its neighbors. Open Q-values to compare the three exits.",
     "job_assignment": "Select a worker to see a message it sends to an open job. Then select a job to see what it gets from the current worker and the workers still in line.",
+    "sensor_placement": "Compare the neighbors of a site near the high-demand area. Watch how its coverage flag changes after a sensor is placed.",
+    "relay_repair": "Pick a relay next to the bridge and compare its neighbor features before and after a repair.",
+    "task_scheduling": "Pick a task near the end of a chain. Follow the incoming neighbors to see what the graph knows about its prerequisites.",
+    "conflict_selection": "Pick a high-value project with several conflicts. Compare its Q-value with the scores of the alternatives it would block.",
 }
+GUIDE = {
+    "minigrid_doorkey": ("conv1", "neighbors1", "The CNN reads a square patch. The graph network reads separate messages from left, right, up, and down."),
+    "highway_fast": ("dense1", "incoming", "The MLP mixes the vehicle table. The graph model averages incoming features from the nearby cars it links to."),
+    "highway_intersection": ("attention", "incoming", "The conventional model attends to cars across the table. The GNN uses a proximity rule to decide which cars exchange messages."),
+    "simple_spread": ("dense1", "incoming", "Look from the first agent's point of view. Its graph receives messages from the nodes for teammates and landmarks."),
+    "graph_routing": ("dense1", "incoming2", "The MLP reads the full map at once. After two rounds, a graph node can receive information from two roads away."),
+    "job_assignment": ("dense1", "messages", "Each job receives messages from workers. A worker's message uses information about its other available jobs."),
+    "sensor_placement": ("dense1", "incoming1", "Placing one sensor affects several sites. The graph model uses the links to bring neighboring sites' features together."),
+    "relay_repair": ("dense1", "incoming1", "Here a node's value depends on the route back to the source. The graph shares features with neighboring relays, one link at a time."),
+    "task_scheduling": ("dense1", "incoming1", "An arrow points from a prerequisite to the task it unlocks. The graph model keeps incoming and outgoing messages separate."),
+    "conflict_selection": ("dense1", "incoming1", "An edge represents a conflict. The graph model uses those edges to pass information about neighboring projects."),
+}
+SHIFTED = {
+    "graph_routing": "Two clusters share a single bridge. The number of nodes and exits stays the same.",
+    "job_assignment": "Two jobs have high payoffs for every worker. Workers differ in what they can earn from the other jobs.",
+    "sensor_placement": "Most of the demand is concentrated near three neighboring sites.",
+    "relay_repair": "A bridge connects two clusters, and the relays at both ends of the bridge are down.",
+    "task_scheduling": "Two long prerequisite chains have their highest-value jobs near the ends.",
+    "conflict_selection": "A few high-value projects conflict with many more alternatives.",
+}
+GUIDE_ORDER = ("graph_routing", "job_assignment", "sensor_placement", "relay_repair",
+               "task_scheduling", "conflict_selection", "minigrid_doorkey", "highway_fast",
+               "highway_intersection", "simple_spread")
 RESULT_FILES = ("summary.csv", "checkpoints.csv", "heldout.csv", "learning_curve.png", "paired_seeds.png")
+
+
+def watch_path(name):
+    return f"{name}/{'shifted/' if name in SHIFTED else ''}watch.html"
 
 
 def code_block(command):
@@ -77,7 +98,7 @@ def shell_page(title, body, prefix="", *, network=False, lesson=False, home=None
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{escape(title)}</title>
-  <meta name="description" content="An animated comparison of reinforcement learning policies, with replays and results from twelve benchmarks.">
+  <meta name="description" content="Guided comparisons of conventional and graph policies across ten reinforcement learning benchmarks.">
   <link rel="stylesheet" href="{prefix}site.css">
   <script defer src="{prefix}site.js"></script>
 {extra}</head>
@@ -99,20 +120,19 @@ def shell_page(title, body, prefix="", *, network=False, lesson=False, home=None
 
 def benchmark_archive(specs):
     cards = []
-    order = sorted(specs, key=lambda name: specs[name]["family"] not in LAYOUT_FAMILIES)
-    for name in order:
+    for name in GUIDE_ORDER:
         spec = specs[name]
         title, task, _ = TOPICS[name]
         path = name
         method = algorithm_label(name, spec)
-        cards.append(f"""    <a class="card" href="{path}/index.html">
+        cards.append(f"""    <a class="card" href="{watch_path(name)}">
       <img src="{path}/replay.png" width="752" height="326" alt="" loading="lazy">
       <div class="card-copy"><h3>{escape(title)}</h3><p>{escape(task)}</p><small>{escape(method)}</small></div>
     </a>""")
     body = f"""    <a class="back" href="../index.html#watch">← Watch the comparison</a>
     <section id="benchmarks" class="detail-head">
       <h1>Benchmark archive</h1>
-      <p>Find the full episodes, decision traces, and results from all twelve comparisons.</p>
+      <p>Each benchmark has a short guided comparison. Open its results from the demonstration when you want the full record.</p>
       <div class="gallery">
 {chr(10).join(cards)}
       </div>
@@ -125,11 +145,11 @@ def homepage():
         "python3.13 -m venv .venv\n"
         "source .venv/bin/activate\n"
         "python -m pip install -r requirements.txt\n"
-        "python tools/replay.py cartpole"
+        "python tools/replay.py graph_routing"
     )
     train = code_block(
-        "python tools/run_matrix.py --only cartpole --jobs 2 --output runs/cartpole-study\n"
-        "python tools/report.py --runs runs/cartpole-study --output runs/cartpole-report --allow-partial"
+        "python tools/run_matrix.py --only graph_routing --jobs 2 --output runs/routing-study\n"
+        "python tools/report.py --runs runs/routing-study --output runs/routing-report --allow-partial"
     )
     body = f"""    <section id="watch" class="lesson">
       <header class="lesson-intro">
@@ -160,22 +180,21 @@ def homepage():
       <h2>Follow the runs yourself</h2>
       <p>The full viewers let you pause at a move and inspect its activations. The archive has the training curves and results across seeds.</p>
       <ul class="lesson-links">
-        <li><a href="benchmarks/graph_routing/shifted/network.html">Step through Graph Routing</a></li>
-        <li><a href="benchmarks/job_assignment/shifted/network.html">Step through Job Assignment</a></li>
-        <li><a href="benchmarks/index.html">Browse all twelve benchmarks</a></li>
+        <li><a href="benchmarks/{watch_path('sensor_placement')}">Continue with Sensor Placement</a></li>
+        <li><a href="benchmarks/index.html">Watch all ten benchmark demos</a></li>
       </ul>
     </section>
     <section id="quick-start" class="reading">
       <h2>Watch a replay in Pygame</h2>
       <p>The repo includes the trained weights. Run these commands from the repo root on Linux x86-64 with Python 3.13.</p>
       {quick_start}
-      <p>Press Space to pause, R to start over, or Esc to quit. Add <code>--gif runs/cartpole.gif</code> to save a copy without opening a window.</p>
+      <p>Press Space to pause, R to start over, or Esc to quit. Add <code>--gif runs/routing.gif</code> to save a copy without opening a window.</p>
     </section>
     <section class="reading">
-      <h2>Train the CartPole pair</h2>
-      <p>With the virtual environment active, run both models on seeds 0 through 4. On the machine used for the study, the MLP took about 10 seconds per seed and the graph network took about 16, plus evaluation.</p>
+      <h2>Train the Graph Routing pair</h2>
+      <p>With the virtual environment active, run both models on seeds 0 through 4.</p>
       {train}
-      <p>Open <code>runs/cartpole-report/cartpole/README.md</code> to find the learning curves and the results for each seed.</p>
+      <p>Open <code>runs/routing-report/graph_routing/README.md</code> to find the learning curves and the results for each seed.</p>
     </section>"""
     return shell_page("Standard RL vs. Graph RL", body, lesson=True)
 
@@ -184,9 +203,7 @@ def shifted_results(name, spec, destination):
     family = spec["family"]
     if family not in LAYOUT_FAMILIES:
         return ""
-    changed = ("Two clusters share a single bridge. The number of nodes and exits stays the same."
-               if family == "routing" else
-               "Two jobs have high payoffs for every worker. Workers differ in what they can earn from the other jobs.")
+    changed = SHIFTED[name]
     labels = {"baseline": "Conventional", "gnn": "Graph network", "rule": RULES[family]}
     with (destination / "layout_summary.csv").open(newline="") as file:
         entries = list(csv.DictReader(file))
@@ -198,11 +215,15 @@ def shifted_results(name, spec, destination):
                     f'<td>{float(row["mean_return"]):.3f}</td><td>{float(row["mean_gap"]):.3f}</td>'
                     f'<td>{float(row["optimal_rate"]):.1%}</td>{arrived}</tr>')
     arrivals = '<th scope="col">Arrived</th>' if family == "routing" else ""
-    seed = LAYOUT_SEEDS["shifted"]
+    seed = spec.get("replay_shift_seed", LAYOUT_SEEDS["shifted"])
+    seed_note = (" This is the first shifted test seed where the recorded returns differ."
+                 if "replay_shift_seed" in spec else "")
     if family == "routing":
         reference = "The fixed rule takes the goal exit when it is adjacent. Otherwise it prefers an unvisited exit."
-    else:
+    elif family == "assignment":
         reference = "The fixed rule gives the current worker whichever open job pays them the most."
+    else:
+        reference = "The fixed rule picks the legal action with the best immediate payoff."
     return f"""
     <section>
       <h2>When the layout changes</h2>
@@ -211,10 +232,11 @@ def shifted_results(name, spec, destination):
         <figure class="player">
           <img id="shifted-replay" src="shifted/replay.png" width="752" height="326" alt="Two policies on the same shifted layout" loading="lazy">
           <figcaption><button type="button" data-replay="shifted-replay" data-gif="shifted/replay.gif" data-poster="shifted/replay.png" aria-pressed="false">Play GIF</button>
-          <a href="shifted/network.html">Inspect decisions on this layout</a></figcaption>
+          <a href="shifted/watch.html">Watch the guided comparison</a>
+          <a href="shifted/network.html">Inspect decisions</a></figcaption>
         </figure>
         <div>
-          <p>The replay uses shifted seed {seed} and the same saved policies as above.</p>
+          <p>The replay uses shifted seed {seed} and the same saved policies as above.{seed_note}</p>
           {code_block(f"python tools/replay.py {name} --shifted")}
         </div>
       </div>
@@ -254,6 +276,7 @@ def benchmark_page(name, spec, destination):
       <h1>{escape(title)}</h1>
       <p>{escape(task)}</p>
       <p class="metadata"><code>{escape(spec["env"])}</code> · {escape(method)} · {spec["steps"]:,} {unit} per run</p>
+      <p><a href="{'shifted/' if spec['family'] in LAYOUT_FAMILIES else ''}watch.html">Watch the guided comparison</a></p>
     </section>
     <div class="detail-grid">
       <section>
@@ -299,7 +322,8 @@ def benchmark_page(name, spec, destination):
     return shell_page(f"{title} · Standard RL vs. Graph RL", body, "../../")
 
 
-def network_page(name, prefix="../../", back="index.html", back_label=None, home=None, *, shifted=False):
+def network_page(name, prefix="../../", back="index.html", back_label=None, home=None, *,
+                 shifted=False, guided=False):
     title, _, _ = TOPICS[name]
     title = escape(title)
     back_label = escape(back_label or f"{TOPICS[name][0]} benchmark")
@@ -307,15 +331,42 @@ def network_page(name, prefix="../../", back="index.html", back_label=None, home
     output = f"runs/{name}{'-shifted' if shifted else ''}-trace"
     example = code_block(f"python tools/network_trace.py {name}{flag} --output {output}\n"
                          f"python3 -m http.server 8001 --directory {output}")
+    guide = ""
+    if guided:
+        left, right, description = GUIDE[name]
+        opening = TOPICS[name][1] + (" " + SHIFTED[name] if shifted else "")
+        remaining = GUIDE_ORDER[GUIDE_ORDER.index(name) + 1:]
+        label = f"Next demo · {TOPICS[remaining[0]][0]}" if remaining else "All ten demos"
+        link = watch_path(remaining[0]) if remaining else "index.html"
+        guide = f"""
+      <section id="trace-tour" data-left="{left}" data-right="{right}" class="trace-tour"
+          aria-label="Guided comparison">
+        <div aria-live="polite">
+          <h2 id="tour-heading">The starting state</h2>
+          <p id="tour-intro">{escape(opening)}</p>
+          <p id="tour-layer-copy" hidden>{escape(description)}</p>
+        </div>
+        <div class="trace-buttons">
+          <button id="tour-play" type="button">Play lesson</button>
+          <button id="tour-prev" type="button">Back</button>
+          <button id="tour-next" type="button">Next</button>
+          <output id="tour-count" aria-label="Lesson step"></output>
+        </div>
+        <a href="network.html">Inspect any layer</a>
+        <a id="tour-continue" href="{prefix}benchmarks/{link}" hidden>{escape(label)}</a>
+      </section>"""
+    heading = title if guided else f"Inside {title}"
+    introduction = ("Follow the two policies from the shared start to the moves they make." if guided else
+                    "Each frame shows the state just before the move. The reward beside it comes from taking that move.")
     body = f"""    <a class="back" href="{escape(back, quote=True)}">← {back_label}</a>
     <section class="detail-head network-heading">
-      <h1>Inside {title}</h1>
-      <p>Each frame shows the state just before the move. The reward beside it comes from taking that move.</p>
+      <h1>{heading}</h1>
+      <p>{introduction}</p>
       <p id="trace-source" class="metadata"></p>
     </section>
     <p id="trace-status" role="status">Loading the episode…</p>
     <noscript><p>Enable JavaScript to browse the trace, or download the recorded data below.</p></noscript>
-    <div id="trace" hidden>
+    <div id="trace"{' data-guided' if guided else ''} hidden>{guide}
       <div class="trace-controls">
         <label class="trace-range" for="trace-step"><output id="trace-count" for="trace-step">Decision 1</output>
           <input id="trace-step" type="range" min="1" max="1" value="1">
@@ -376,9 +427,12 @@ def export_benchmark(name, args):
             export_episode(name, args.runs, target / "shifted", shifted=True)
     (target / "index.html").write_text(benchmark_page(name, spec, target), encoding="utf-8")
     (target / "network.html").write_text(network_page(name), encoding="utf-8")
+    (target / "watch.html").write_text(network_page(name, guided=True), encoding="utf-8")
     if has_shift:
         (target / "shifted" / "network.html").write_text(
             network_page(name, prefix="../../../", back="../index.html", shifted=True), encoding="utf-8")
+        (target / "shifted" / "watch.html").write_text(
+            network_page(name, prefix="../../../", back="../index.html", shifted=True, guided=True), encoding="utf-8")
     print(f"Wrote {target / 'index.html'}", flush=True)
 
 

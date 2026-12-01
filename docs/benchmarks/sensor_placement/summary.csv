@@ -1,0 +1,3 @@
+benchmark,environment,algorithm,variant,seeds,parameters,final_return_mean,final_return_seed_sd,mean_training_seconds,selected_test_return_mean,selected_test_return_seed_sd,final_test_return_mean,final_test_return_seed_sd,selected_test_success_rate,selected_test_collision_rate
+sensor_placement,SensorPlacement-v0,dqn,baseline,5,13121,0.925596,0.000000,11.923,0.890959,0.000000,0.890959,0.000000,,
+sensor_placement,SensorPlacement-v0,dqn,gnn,5,13729,0.978132,0.005940,21.189,0.968771,0.003698,0.972618,0.002013,,

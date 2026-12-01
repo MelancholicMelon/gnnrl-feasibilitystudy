@@ -59,8 +59,8 @@ def test_matched_environment_and_model_shapes(name):
                 assert policy.sample().shape == action.shape
                 assert torch.isfinite(value).all()
         for _ in range(3):
-            if name == "job_assignment":
-                action = left.available_actions()[0]
+            if hasattr(left, "available_actions"):
+                action = int(left.available_actions()[0])
             left_step = left.step(action)
             right_step = right.step(action)
             np.testing.assert_array_equal(left_step[0], right_step[0])
@@ -138,48 +138,32 @@ def test_traffic_graph_masks_absent_and_distant_nodes():
 
 
 def test_grid_edges_at_boundaries():
-    module = load("minigrid_empty", "gnn")
-    encoder = module.Encoder((8, 8, 3))
-    assert encoder.neighbors[0][encoder.neighbor_mask[0]].tolist() == [8, 1]
-    assert encoder.neighbors[9][encoder.neighbor_mask[9]].tolist() == [1, 17, 8, 10]
-    assert encoder.neighbor_mask.sum().item() == 224
-
-
-def test_acrobot_groups_each_joints_angle_with_its_velocity():
-    module = load("acrobot", "gnn")
-    env = module.make_env()
-    try:
-        observation, _ = env.reset(seed=8)
-        first_angle, second_angle, first_velocity, second_velocity = env.unwrapped.state
-        expected = np.array([
-            [np.cos(first_angle), np.sin(first_angle), first_velocity],
-            [np.cos(second_angle), np.sin(second_angle), second_velocity],
-        ], dtype=np.float32)
-        nodes = module.Encoder(observation.shape).graph(module.tensor(observation[None]))
-        np.testing.assert_allclose(nodes[0, :, :3].numpy(), expected)
-    finally:
-        env.close()
+    module = load("minigrid_doorkey", "gnn")
+    encoder = module.Encoder((6, 6, 3))
+    assert encoder.neighbors[0][encoder.neighbor_mask[0]].tolist() == [6, 1]
+    assert encoder.neighbors[7][encoder.neighbor_mask[7]].tolist() == [1, 13, 6, 8]
+    assert encoder.neighbor_mask.sum().item() == 120
 
 
 def test_dqn_bootstraps_through_time_limit_only():
-    module = load("acrobot", "baseline")
+    module = load("graph_routing", "baseline")
     expected = module.dqn_targets(torch.tensor([1., 1.]), torch.tensor([True, False]),
                                   torch.tensor([10., 10.]), 0.9)
     torch.testing.assert_close(expected, torch.tensor([1., 10.]))
 
 
-def test_dynamic_obstacles_uses_shaping_only_during_training():
-    module = load("minigrid_dynamic_obstacles", "baseline")
+def test_doorkey_uses_pickup_shaping_only_during_training():
+    module = load("minigrid_doorkey", "baseline")
     training, evaluation = module.make_env(training=True), module.make_env()
     try:
-        training.reset(seed=7)
-        evaluation.reset(seed=7)
-        train_step = training.step(np.array([0]))
-        eval_step = evaluation.step(np.array([0]))
+        for env in (training, evaluation):
+            env.reset(seed=20_000)
+            env.step(np.array([1]))  # Facing the key after the initial right turn.
+        train_step = training.step(np.array([3]))
+        eval_step = evaluation.step(np.array([3]))
         np.testing.assert_array_equal(train_step[0], eval_step[0])
-        assert train_step[1][0] == pytest.approx(-0.004)
+        assert train_step[1][0] == pytest.approx(.25)
         assert eval_step[1][0] == 0
-        assert train_step[2:4] == eval_step[2:4]
     finally:
         training.close()
         evaluation.close()
@@ -219,7 +203,7 @@ def test_intersection_attention_ignores_padded_rows():
     torch.testing.assert_close(model(observations), model(altered[:, [0, 2, 1, 3]]))
 
 
-@pytest.mark.parametrize("name", ("cartpole", "acrobot"))
+@pytest.mark.parametrize("name", ("graph_routing", "minigrid_doorkey"))
 def test_saved_policy_replays_heldout_episodes(name, tmp_path):
     script = ROOT / "benchmarks" / name / "baseline.py"
     output = tmp_path / "run"
@@ -237,7 +221,7 @@ def test_saved_policy_replays_heldout_episodes(name, tmp_path):
 
 
 def test_ppo_advantage_does_not_cross_episode_boundaries():
-    module = load("minigrid_empty", "baseline")
+    module = load("minigrid_doorkey", "baseline")
     advantage = module.generalized_advantage(
         torch.tensor([1., 1., 50.]), torch.zeros(3), torch.tensor([1., 10., 100.]),
         torch.tensor([False, False, True]), torch.tensor([False, True, True]), 0.9, 1.0,
@@ -258,3 +242,30 @@ def test_simple_spread_has_three_agent_slots_per_joint_step():
         assert rollout["terminated"].nonzero().tolist() == [[24, 0]]
     finally:
         env.close()
+
+
+@pytest.mark.parametrize("name", ("sensor_placement", "relay_repair", "task_scheduling", "conflict_selection"))
+def test_node_choice_legal_actions_exact_return_and_graph_permutation(name):
+    module = load(name, "gnn")
+    env = module.make_env(shifted=True)
+    obs, _ = env.reset(seed=40000)
+    optimum = env.exact_return()
+    assert optimum > 0
+    order = np.random.default_rng(4).permutation(env.size)
+    relabeled = obs[order].copy()
+    relabeled[:, env.feature_count:] = relabeled[:, env.feature_count:][:, order]
+    model = module.make_model(obs.shape, env.action_space.n)
+    values = model(module.tensor(obs[None]))
+    torch.testing.assert_close(model(module.tensor(relabeled[None])), values[:, order])
+    total = 0
+    for _ in range(env.budget):
+        action = module.evaluation_action(model, module.tensor(obs[None]))
+        assert action in env.available_actions()
+        obs, reward, done, truncated, _ = env.step(action)
+        total += reward
+        assert not truncated
+        if done:
+            break
+    assert done and total <= optimum + 1e-7
+    assert not obs[:, 2].any()
+    assert torch.isfinite(model(module.tensor(obs[None]))).all()

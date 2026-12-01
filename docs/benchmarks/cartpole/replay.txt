@@ -1,2 +1,0 @@
-baseline: 500 steps, return 500.000000 (Success)
-gnn: 500 steps, return 500.000000 (Success)

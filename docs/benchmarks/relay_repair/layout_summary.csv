@@ -1,0 +1,7 @@
+layout,variant,episodes,mean_return,mean_oracle_return,mean_gap,gap_seed_sd,optimal_rate,arrival_rate
+usual,baseline,250,0.530379,0.578152,0.047773,0.000000,0.860000,
+usual,gnn,250,0.570158,0.578152,0.007994,0.003663,0.800000,
+usual,rule,50,0.572676,0.578152,0.005476,,0.860000,
+shifted,baseline,250,0.369835,0.643233,0.273398,0.000000,0.300000,
+shifted,gnn,250,0.542081,0.643233,0.101152,0.019619,0.644000,
+shifted,rule,50,0.573661,0.643233,0.069572,,0.660000,

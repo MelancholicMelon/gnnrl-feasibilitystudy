@@ -9,7 +9,8 @@ from replay import load_script
 from run_matrix import LAYOUT_SEEDS, SEEDS, VARIANTS
 
 FILES = ("layout_summary.csv", "layout_episodes.csv", "layout_comparison.png")
-RULES = {"routing": "Unvisited exit", "assignment": "Greedy assignment"}
+RULES = {"routing": "Unvisited exit", "assignment": "Greedy assignment",
+         "node_choice": "Best immediate payoff"}
 LABELS = {"baseline": "Conventional", "gnn": "Graph network", "rule": "Fixed rule"}
 COLORS = {"baseline": "#255c88", "gnn": "#a54b25", "rule": "#666b72"}
 
@@ -17,6 +18,8 @@ COLORS = {"baseline": "#255c88", "gnn": "#a54b25", "rule": "#666b72"}
 def oracle_return(env, family):
     if family == "routing":
         return 1 - env.step_cost * int(env.distances[env.start])
+    if family == "node_choice":
+        return env.exact_return()
 
     from scipy.optimize import linear_sum_assignment
 
@@ -25,6 +28,8 @@ def oracle_return(env, family):
 
 
 def rule_action(env, family, rng):
+    if family == "node_choice":
+        return max(map(int, env.available_actions()), key=lambda node: env.immediate(env.mask, node))
     if family == "assignment":
         jobs = env.available_actions()
         return int(jobs[np.argmax(env.payoffs[env.worker, jobs])])

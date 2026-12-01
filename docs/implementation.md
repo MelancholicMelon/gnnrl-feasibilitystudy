@@ -4,9 +4,9 @@ Set up the Python environment from the repo root before running these examples. 
 
 ## Replay a saved policy
 
-From the repo root, run `python tools/replay.py cartpole`. Pygame starts the two carts from the same state using the weights shipped with the repo. Press **Space** to pause, **R** to start over, or **Esc** to quit.
+From the repo root, run `python tools/replay.py graph_routing --shifted`. Pygame starts both policies at the same junction using the weights shipped with the repo. Press **Space** to pause, **R** to start over, or **Esc** to quit.
 
-Add `--env-seed 20003` to reset the carts in a different position, or `--gif runs/cartpole.gif` to save a GIF and PNG without opening a window. To replay a pair you trained, pass `--runs runs/full --train-seed 2`. The player loads each run's `best_model.pt` and uses the same action rule as evaluation. On the traffic tasks it also draws the physics ticks between actions, so a lane change takes several frames.
+Add `--env-seed 20003` to try a different start, or `--gif runs/routing.gif` to save a GIF and PNG without opening a window. To replay a pair you trained, pass `--runs runs/full --train-seed 2`. The player loads each run's `best_model.pt` and uses the same action rule as evaluation. On the traffic tasks it also draws the physics ticks between actions, so a lane change takes several frames.
 
 ## Record a network trace
 
@@ -44,7 +44,7 @@ print(observation[0, 0])
 
 Frame index 0 is the view before decision 1. The frames run left to right, then top to bottom, with up to `tile.page_size` per image. The last frame shows the state after the final recorded action.
 
-For discrete tasks, look up each `action` in that model's `actions` table. PPO stores one index per agent. Reacher stores the Gaussian means in `action` and the torques actually sent to the simulator in `applied_action`. In Simple Spread, `reward` is the mean of the three agents' rewards for that step.
+For discrete tasks, look up each `action` in that model's `actions` table. PPO stores one index per agent. In Simple Spread, `reward` is the mean of the three agents' rewards for that step.
 
 ## Run one script
 
@@ -52,7 +52,7 @@ If you've just edited a training script, run it for 128 steps first. This exampl
 
 ~~~bash
 run_dir=$(mktemp -d)
-python benchmarks/cartpole/baseline.py --smoke --output-dir "$run_dir/cartpole"
+python benchmarks/graph_routing/baseline.py --smoke --output-dir "$run_dir/routing"
 ~~~
 
 Both scripts in a pair take the same flags.
@@ -69,11 +69,11 @@ Both scripts in a pair take the same flags.
 | `--output-dir` | `runs/full/<benchmark>/<variant>/<seed>` for regular runs or `runs/smoke/...` for smoke tests, relative to the working directory. Choose a new directory for each run. |
 | `--smoke` | Uses 128 training steps, one checkpoint, two evaluation episodes, and shorter update settings to exercise training and evaluation. |
 
-During evaluation, DQN picks the action with the highest Q-value and categorical PPO picks the highest logit. For Reacher, PPO sends the mean torque, clipped to the simulator's action bounds.
+During evaluation, DQN picks the action with the highest Q-value and categorical PPO picks the highest logit.
 
 ## Read a benchmark pair
 
-Put the two CartPole files side by side and find `Encoder.forward()` in each. Start with the four numbers from the simulator. Follow those numbers through the encoder until you reach the two action logits and the critic's value estimate. [MLP](../benchmarks/cartpole/baseline.py) · [GNN](../benchmarks/cartpole/gnn.py)
+Put the two Graph Routing scripts side by side and find `Encoder.forward()`. The input rows describe the roads, the start, the goal, and the current exits. Follow one row through the network until you reach the three action scores. [MLP](../benchmarks/graph_routing/baseline.py) · [GNN](../benchmarks/graph_routing/gnn.py)
 
 | Section | What to look for |
 |---|---|
@@ -83,47 +83,46 @@ Put the two CartPole files side by side and find `Encoder.forward()` in each. St
 | `train()` | Steps the environment, updates the network, and invokes evaluation at checkpoints. |
 | `Run` | Records settings and evaluation episodes and saves the selected and final model weights. |
 
-For DQN, find `replay.add()` in Acrobot. Check which observation goes into `next_obs` when the timer runs out. The target network can still assign a value to that last state, so the replay buffer needs the observation from before the reset. When the tip reaches the goal and the episode terminates, the target is just the reward. [CleanRL DQN reference](https://docs.cleanrl.dev/rl-algorithms/dqn/)
+For DQN, find `replay.add()` in Graph Routing. Check which observation goes into `next_obs` when the timer runs out. The target network can still assign a value to that last state, so the replay buffer needs the observation from before the reset. When the agent reaches the destination and the episode terminates, the target is just the reward. [CleanRL DQN reference](https://docs.cleanrl.dev/rl-algorithms/dqn/)
 
-For PPO, start at `collect()` to see what gets saved before the optimizer runs. The masks in `generalized_advantage()` handle the end of an episode. Reacher clips the sample it sends to MuJoCo and keeps the original for the log probability calculation. In Simple Spread, one step moves all three agents and the episode ends after 25 such steps. [CleanRL PPO reference](https://docs.cleanrl.dev/rl-algorithms/ppo/)
+For PPO, start at `collect()` to see what gets saved before the optimizer runs. The masks in `generalized_advantage()` handle the end of an episode. In Simple Spread, one step moves all three agents and the episode ends after 25 such steps. [CleanRL PPO reference](https://docs.cleanrl.dev/rl-algorithms/ppo/)
 
 ## How observations become graphs
 
 | Family | Conventional model input | Graph construction and readout |
 |---|---|---|
-| CartPole and Acrobot | The default state vector. | CartPole groups position and velocity on the cart node, and angle and angular velocity on the pole node. Acrobot groups sine, cosine, and angular velocity by joint. Each graph joins its two nodes bidirectionally, then reads out both nodes in order. |
 | MiniGrid | The fully observable symbolic grid. The CNN sees one-hot object, color, and state channels plus normalized grid coordinates. | Each cell is a node with those same features. Messages use separate slots for the four cardinal directions, with out-of-bounds edges masked. The readout combines the agent's cell with the mean over all cells. |
-| HighwayEnv | Highways and merges flatten the vehicle table for an MLP. Intersection uses the controlled vehicle as the attention query over the vehicle table. | Each present vehicle is a node. Edges join vehicles within 60 metres of each other, and padded rows are masked. The readout combines the controlled vehicle's node with the mean over present vehicles. |
-| Reacher | The default MuJoCo state vector. | A chain joins the two joint nodes and the target node. The target node includes the target location and the fingertip position minus the target position. The readout preserves the order of the three nodes. |
+| HighwayEnv | Highway Fast flattens the vehicle table for an MLP. Intersection uses the controlled vehicle as the attention query over the vehicle table. | Each present vehicle is a node. Edges join vehicles within 60 metres of each other, and padded rows are masked. The readout combines the controlled vehicle's node with the mean over present vehicles. |
 | Simple Spread | Each agent's local observation vector. One policy and value network is shared across all three agents. | Each agent's observation creates a graph of itself, three landmarks, and two other agents. The graph passes messages on all edges between distinct nodes, using relative offsets as edge features. The readout combines the observing agent with the mean over the other nodes. |
 | Graph Routing | The whole road map, the current node, the goal, and the three exits. The MLP flattens the table. | The GNN takes the maximum incoming value for each feature across the three neighbors. After three updates, one shared head scores the three exits. |
 | Job Assignment | The full payoff table, the workers still waiting, and the jobs still open. The MLP flattens the table. | An edge represents one worker–job pair. Each job combines a message from the worker choosing now with messages from the workers still waiting. A shared head scores the jobs, and both models exclude jobs that are already assigned. |
+| Sensor Placement, Relay Repair, Task Scheduling, and Conflict Selection | Dense layers read the whole observation. Every candidate combines its own features with the dense summary. | Nodes receive separate incoming and outgoing messages. Both variants share one action head across candidates and mask the same unavailable choices. |
 
 HighwayEnv recomputes edges from each observation. MiniGrid keeps its grid connectivity fixed while cell features change. Simple Spread keeps its set of nodes fixed while their relative positions change.
 
 ### Evaluate a change in distribution
 
-Graph Routing and Job Assignment also test each selected checkpoint on 50 new layouts from the training distribution (seeds 30000–30049) and 50 shifted layouts (40000–40049). The shifted maps have two clusters joined by one bridge. In shifted assignment, two jobs pay well for every worker. Both models get the same layouts and use the same reward rules.
+All six custom benchmarks also test each selected checkpoint on 50 new layouts from the training distribution (seeds 30000–30049) and 50 shifted layouts (40000–40049). Each benchmark page describes what changes. In Graph Routing, for example, a single bridge joins two clusters. In Task Scheduling, the highest-value tasks sit farther down the prerequisite chains. Both models get the same layouts and use the same reward rules.
 
-`python tools/report.py` writes `layout_episodes.csv`, `layout_summary.csv`, and a plot for each comparison. Routing uses breadth-first search to find the exact shortest path. Assignment uses maximum-weight matching to find the exact maximum payoff. The gap is the difference between that episode's exact return and the policy's return. Both comparisons also include a simple rule, either preferring exits not yet visited or taking the highest-paying open job for the current worker.
+`python tools/report.py` writes `layout_episodes.csv`, `layout_summary.csv`, and a plot for each comparison. Routing uses breadth-first search to find the exact shortest path. Assignment uses maximum-weight matching to find the exact maximum payoff. The gap is the difference between that episode's exact return and the policy's return. The four node-choice tasks use exact search over legal sequences. Each benchmark also includes a simple rule such as preferring an unvisited exit or choosing the action with the best immediate payoff.
 
 Pass `--shifted` to `tools/replay.py` or `tools/network_trace.py` to inspect one of these layouts with the bundled weights.
 
 ### Rebuild the guided comparison
 
-The homepage lesson uses the shifted Graph Routing and Job Assignment traces. The routing wave illustrates how far a message can travel in each round. The feature strips, action scores, routes and assignments come from the saved policies. To rebuild the lesson from the bundled traces and result tables, run `python tools/build_docs.py --html-only`.
+The homepage lesson uses the shifted Graph Routing and Job Assignment traces. The routing wave illustrates how far a message can travel in each round. The feature strips, action scores, routes and assignments come from the saved policies. The short guided demos for all ten benchmarks use those same recorded tensors and replays. To rebuild the site from the bundled traces and result tables, run `python tools/build_docs.py --html-only`.
 
 ## Training recipes
 
-Look in `benchmarks.toml` for rollout lengths, update rates, and step budgets. CartPole uses short PPO rollouts. The Acrobot encoders have similar parameter counts. Highway Fast takes its discount and update schedule from the simulator's DQN example, with the longitudinal position centered on the controlled car. [RL Baselines3 Zoo PPO settings](https://github.com/DLR-RM/rl-baselines3-zoo/blob/master/hyperparams/ppo.yml) · [RL Baselines3 Zoo DQN settings](https://github.com/DLR-RM/rl-baselines3-zoo/blob/master/hyperparams/dqn.yml) · [HighwayEnv DQN example](https://highway-env.farama.org/quickstart/#training-an-agent)
+Look in `benchmarks.toml` for rollout lengths, update rates, and step budgets. Highway Fast takes its discount and update schedule from the simulator's DQN example, with the longitudinal position centered on the controlled car. [RL Baselines3 Zoo PPO settings](https://github.com/DLR-RM/rl-baselines3-zoo/blob/master/hyperparams/ppo.yml) · [RL Baselines3 Zoo DQN settings](https://github.com/DLR-RM/rl-baselines3-zoo/blob/master/hyperparams/dqn.yml) · [HighwayEnv DQN example](https://highway-env.farama.org/quickstart/#training-an-agent)
 
-Both MiniGrid models use the same training rewards. Empty and Dynamic Obstacles add 0.04 times the decrease in Manhattan distance to the goal, with a 0.004 cost per step. DoorKey adds one-time rewards for picking up the key and opening its door. Validation and test episodes use the simulator’s original rewards.
+Both MiniGrid models use the same training rewards. DoorKey adds one-time rewards for picking up the key and opening its door. Validation and test episodes use the simulator’s original rewards.
 
 Intersection uses two-head ego-attention for the conventional model. Both models use Double DQN and receive the normalized vehicle table and the relative position and velocity of each vehicle. During training, both get an extra 2 points for arrival and an extra 4-point penalty for a collision. Evaluation uses the simulator’s original rewards. [Leurent and Mercat’s ego-attention example](https://eleurent.github.io/social-attention/)
 
 ## Interpret the results
 
-Each model trains five times, on seeds `0` through `4`. To pick weights from a run, the runner tests each of the 20 checkpoints on validation seeds `10000–10019`. The highest mean return wins, with the earlier checkpoint winning ties. The runner then scores those weights and the final weights on test seeds `20000–20019`. The Acrobot and Intersection comparisons use test ranges starting at `50000` and `70000`. Both members of a seed pair train on the same CPU core when run together.
+Each model trains five times, on seeds `0` through `4`. To pick weights from a run, the runner tests each of the 20 checkpoints on validation seeds `10000–10019`. The highest mean return wins, with the earlier checkpoint winning ties. The runner then scores those weights and the final weights on test seeds `20000–20019`. The Intersection comparison uses a test range starting at `70000`. Both members of a seed pair train on the same CPU core when run together.
 
 | File | Contents |
 |---|---|

@@ -185,6 +185,7 @@ class ModelPanel {
         point.textContent = index === 0 ? (topology.kind === "traffic" ? "E" : "S") : index;
       }
       if (topology.kind === "routing") point.textContent = index + 1;
+      if (topology.kind === "node_choice") point.textContent = index + 1;
       if (topology.kind === "assignment") {
         point.textContent = index < topology.nodes.length / 2 ? `W${index + 1}` : `J${index + 1 - topology.nodes.length / 2}`;
       }
@@ -219,6 +220,7 @@ class ModelPanel {
       spread: "Each node gets five messages, one from every other node.",
       routing: "Blue marks the current node. Gold marks the goal. Each round uses the three roads touching a node.",
       assignment: "Blue marks the current worker. Links connect workers still in line to jobs that are still open.",
+      node_choice: "Blue outlines mark available choices. A filled node has already been selected. Gold shows a node's task status.",
     };
     graph.append(header, map, element("p", "trace-graph-caption", descriptions[topology.kind]));
     panel.append(graph);
@@ -240,6 +242,9 @@ class ModelPanel {
       point.classList.toggle("agent-cell", index === this.decision?.agent_cell);
       point.classList.toggle("current-node", index === this.decision?.current_node);
       point.classList.toggle("goal-node", index === this.decision?.goal);
+      point.classList.toggle("available-node", Boolean(this.decision?.available_actions?.includes(index)));
+      point.classList.toggle("picked-node", Boolean(this.decision?.selected_nodes?.includes(index)));
+      point.classList.toggle("context-node", Boolean(this.decision?.context_nodes?.includes(index)));
       point.setAttribute("aria-pressed", String(Boolean(this.decision && index === this.node)));
     });
     if (!this.decision) return;
@@ -250,6 +255,17 @@ class ModelPanel {
       line.setAttribute("x2", this.positions[to][0]);
       line.setAttribute("y2", this.positions[to][1]);
       if (from === this.node || to === this.node) line.classList.add("connected");
+      if (topology.directed) {
+        const [ax, ay] = this.positions[from];
+        const [bx, by] = this.positions[to];
+        const angle = Math.atan2(by - ay, bx - ax);
+        const x = ax + .84 * (bx - ax);
+        const y = ay + .84 * (by - ay);
+        const arrow = document.createElementNS(svgNamespace, "polyline");
+        const wing = offset => `${x - 3 * Math.cos(angle + offset)},${y - 3 * Math.sin(angle + offset)}`;
+        arrow.setAttribute("points", `${wing(.55)} ${x},${y} ${wing(-.55)}`);
+        this.graphEdges.append(arrow);
+      }
       this.graphEdges.append(line);
     }
   }
@@ -371,7 +387,9 @@ class ModelPanel {
       if (stage.id === "decision" && this.decision.available_actions &&
           !this.decision.available_actions.includes(i)) {
         mark.classList.add("unavailable");
-        mark.firstChild.append(element("small", "chosen-label", "Assigned"));
+        const reason = this.model.topology?.kind === "assignment" || this.model.actions[i]?.startsWith("Job ")
+          ? "Assigned" : "Unavailable";
+        mark.firstChild.append(element("small", "chosen-label", reason));
       }
       this.tensor.append(mark);
     });
@@ -398,6 +416,102 @@ class ModelPanel {
   }
 }
 
+function guidedPlayback(trace, panels, setStep, finalState) {
+  const tour = document.getElementById("trace-tour");
+  const play = document.getElementById("tour-play");
+  const back = document.getElementById("tour-prev");
+  const next = document.getElementById("tour-next");
+  const count = document.getElementById("tour-count");
+  const heading = document.getElementById("tour-heading");
+  const copy = document.getElementById("tour-intro");
+  const continueLink = document.getElementById("tour-continue");
+  const finalCopy = panels.map(panel => smallNumber.format(panel.model.return)).join(" and ");
+  const scenes = [
+    {title: "The starting state", text: copy.textContent},
+    {title: "How each network reads it", text: document.getElementById("tour-layer-copy").textContent,
+      layers: [tour.dataset.left, tour.dataset.right]},
+    {title: "The first decision", text: "The highlighted score is the move each trained policy chose from the shared start.",
+      layers: ["decision", "decision"]},
+    {title: "The rest of the episode", text: "Watch how the choices change what each policy sees next."},
+  ];
+  const last = scenes.length - 1;
+  let current = 0;
+  let frame = 1;
+  let running = false;
+  let timer;
+
+  function stop() {
+    clearTimeout(timer);
+    running = false;
+    play.textContent = current === last && frame === finalState ? "Replay lesson" : "Play lesson";
+  }
+
+  function finish() {
+    frame = finalState;
+    setStep(frame);
+    copy.textContent = `The recorded episode returns are ${finalCopy}, in the order shown. The benchmark page compares the policies across training seeds.`;
+    continueLink.hidden = false;
+    stop();
+  }
+
+  function show(index) {
+    current = index;
+    frame = 1;
+    const scene = scenes[index];
+    trace.dataset.scene = index;
+    heading.textContent = scene.title;
+    copy.textContent = scene.text;
+    continueLink.hidden = true;
+    count.value = `${index + 1} / ${scenes.length}`;
+    back.disabled = index === 0;
+    next.disabled = index === last;
+    setStep(frame);
+    if (scene.layers) {
+      panels.forEach((panel, i) => panel.stageButtons.get(scene.layers[i]).click());
+    }
+  }
+
+  function advance() {
+    if (current < last) {
+      timer = setTimeout(() => {
+        show(current + 1);
+        advance();
+      }, 6900);
+      return;
+    }
+    timer = setTimeout(() => {
+      if (frame + 1 === finalState) {
+        finish();
+        return;
+      }
+      setStep(++frame);
+      advance();
+    }, Math.min(850, 6200 / finalState));
+  }
+
+  play.addEventListener("click", () => {
+    if (running) {
+      stop();
+      return;
+    }
+    if (current === last && frame === finalState) show(0);
+    running = true;
+    play.textContent = "Pause";
+    advance();
+  });
+  back.addEventListener("click", () => {
+    stop();
+    show(current - 1);
+    stop();
+  });
+  next.addEventListener("click", () => {
+    stop();
+    show(current + 1);
+    if (current === last) finish();
+  });
+  show(0);
+}
+
 async function showTrace() {
   const trace = document.getElementById("trace");
   const status = document.getElementById("trace-status");
@@ -407,6 +521,7 @@ async function showTrace() {
     const data = await response.json();
     if (data.version !== 1) throw new Error("Unsupported trace version");
     trace.dataset.benchmark = data.benchmark;
+    trace.dataset.graphKind = data.models.gnn.topology?.kind ?? "";
     const comparison = document.getElementById("trace-comparison");
     const panels = Object.entries(data.models).map(([variant, model]) =>
       new ModelPanel(comparison, model, data.tile, variant));
@@ -462,7 +577,8 @@ async function showTrace() {
         if (step === finalState) pause();
       }, 280);
     });
-    setStep(1);
+    if (trace.hasAttribute("data-guided")) guidedPlayback(trace, panels, setStep, finalState);
+    else setStep(1);
     trace.hidden = false;
     status.hidden = true;
   } catch (error) {

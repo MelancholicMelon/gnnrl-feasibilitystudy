@@ -1,0 +1,3 @@
+benchmark,environment,algorithm,variant,seeds,parameters,final_return_mean,final_return_seed_sd,mean_training_seconds,selected_test_return_mean,selected_test_return_seed_sd,final_test_return_mean,final_test_return_seed_sd,selected_test_success_rate,selected_test_collision_rate
+conflict_selection,ConflictSelection-v0,dqn,baseline,5,13121,2.825880,0.000000,15.113,2.983320,0.000000,2.983320,0.000000,,
+conflict_selection,ConflictSelection-v0,dqn,gnn,5,13729,2.841818,0.025920,26.584,2.995731,0.003724,2.992737,0.014175,,

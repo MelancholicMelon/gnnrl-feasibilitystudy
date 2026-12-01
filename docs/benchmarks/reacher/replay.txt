@@ -1,2 +1,0 @@
-baseline: 50 steps, return -4.943649 (Episode complete)
-gnn: 50 steps, return -3.269021 (Episode complete)

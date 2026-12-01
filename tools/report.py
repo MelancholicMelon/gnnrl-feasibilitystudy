@@ -10,7 +10,7 @@ from urllib.parse import quote
 
 import numpy as np
 
-from run_matrix import ROOT, SEEDS, TEST_SEED_START, VARIANTS, benchmarks, load_complete
+from run_matrix import LAYOUT_FAMILIES, ROOT, SEEDS, TEST_SEED_START, VARIANTS, benchmarks, load_complete
 
 
 LABELS = {"baseline": "Conventional", "gnn": "GNN"}
@@ -28,6 +28,7 @@ INPUTS = {
     "spread": "The MLP reads each agent’s local observation vector. The GNN represents the observed agents and landmarks as nodes.",
     "routing": "Both models get the whole map, the destination, and the three exits. The MLP flattens the map. The GNN passes messages along the roads and scores each exit with the same head.",
     "assignment": "Both models get all 36 payoffs, the current worker, and the remaining jobs. The GNN sends messages along worker–job edges and shares the scoring head across jobs.",
+    "node_choice": "Both models see the full adjacency table and node features, use the same action mask, and share a scoring head across candidates. The GNN uses the links for message passing.",
 }
 SUCCESS = {
     "cartpole": "lasting 500 steps",
@@ -369,7 +370,7 @@ def render(results, name, spec, output, runs):
     write_csv(directory / "summary.csv", summaries)
     if held_out:
         write_csv(directory / "heldout.csv", heldout)
-        if spec["family"] in ("routing", "assignment"):
+        if spec["family"] in LAYOUT_FAMILIES:
             from layout_eval import write_layout_report
 
             write_layout_report(name, spec, runs, directory)

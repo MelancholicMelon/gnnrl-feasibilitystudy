@@ -12,7 +12,8 @@ from pathlib import Path
 
 import numpy as np
 
-from replay import DOCS, HEIGHT, PAPER, PLAYBACK, STATUS, WIDTH, environment_renderer, fit, load_script, routing_positions
+from replay import (DOCS, HEIGHT, NODE_LABELS, PAPER, PLAYBACK, STATUS, WIDTH, environment_renderer,
+                    fit, load_script, node_task_positions, routing_positions)
 from run_matrix import LAYOUT_FAMILIES, LAYOUT_SEEDS, ROOT, TEST_SEED_START, VARIANTS, benchmarks
 
 TILE_WIDTH, TILE_HEIGHT = 261, 168
@@ -53,7 +54,7 @@ def actions_for(name, family, raw):
         return {action.value: action.name.replace("_", " ").capitalize()
                 for action in raw.actions if action.value < raw.action_space.n}
     if family in LAYOUT_FAMILIES:
-        label = "Exit" if family == "routing" else "Job"
+        label = NODE_LABELS[name][0] if name in NODE_LABELS else "Exit" if family == "routing" else "Job"
         return {index: f"{label} {index + 1}" for index in range(raw.action_space.n)}
     if name == "cartpole":
         return {0: "Push left", 1: "Push right"}
@@ -99,13 +100,17 @@ class Activations:
             rows = [f"Worker {i}" for i in range(1, raw.size + 1)]
             units = [*[f"{job} payoff" for job in action_labels.values()],
                      "Current worker", "Later worker", "Matching job still available"]
+        if family == "node_choice":
+            rows = list(action_labels.values())
+            units = ["Value", "Chosen", "Available", NODE_LABELS[name][1], "Moves left (fraction)",
+                     *[f"Link to {node}" for node in rows]]
         self.add("observation", "Observation", "The numbers the policy starts with for this move.",
                  rows=rows, units=units)
 
         if variant == "gnn":
             self.network = "Graph neural network"
             if family in LAYOUT_FAMILIES:
-                self.relational(encoder, family, raw, rows, list(action_labels.values()))
+                self.relational(encoder, family, name, raw, rows, list(action_labels.values()))
             else:
                 self.graph(encoder, family, name, rows, shape)
         elif family == "grid":
@@ -137,11 +142,17 @@ class Activations:
                      encoder.layers[2])
             self.add("dense2", "Dense 2", "This layer does the same thing with the first layer's outputs as its inputs.",
                      encoder.layers[4])
+            if family == "node_choice":
+                self.add("encoded", "Candidate features",
+                         "Combine a node's own features with the same dense summary of the whole observation.",
+                         encoder.output, rows=rows, projection=torch.relu)
 
         labels = list(action_labels.values())
         if dqn:
             rule = ("The policy picks the highest score among available jobs. An assigned job still has a raw score, but it cannot be picked."
-                    if family == "assignment" else "Each action has an estimated return. The policy picks the highest one.")
+                    if family == "assignment" else
+                    "The policy picks the highest score among legal nodes. An unavailable node cannot be picked."
+                    if family == "node_choice" else "Each action has an estimated return. The policy picks the highest one.")
             self.add("decision", "Q-values", rule,
                      policy[1], units=labels)
         else:
@@ -175,7 +186,7 @@ class Activations:
         _, weights = layer.forward(*args, **(kwargs | {"need_weights": True, "average_attn_weights": False}))
         self.put("attention", weights.squeeze(2))
 
-    def relational(self, encoder, family, raw, rows, actions):
+    def relational(self, encoder, family, name, raw, rows, actions):
         relu = self.torch.relu
         if family == "routing":
             positions = routing_positions(raw.layout)
@@ -197,7 +208,7 @@ class Activations:
                          layer, rows=rows, projection=relu)
             self.add("encoded", "Exit features", "Each exit uses the features of the node it leads to.",
                      encoder.output, rows=actions, projection=relu)
-        else:
+        elif family == "assignment":
             self.topology = {"kind": family, "nodes": rows + actions}
             pairs = [f"{worker} → {job}" for worker in rows for job in actions]
             self.add("edge_input", "Edge input",
@@ -213,6 +224,25 @@ class Activations:
             self.add("encoded", "Job features",
                      "For each job, combine the current worker's message with the average and maximum from later workers.",
                      encoder.output, rows=actions, projection=relu)
+        else:
+            positions = node_task_positions(raw, name)
+            self.topology = {
+                "kind": family, "nodes": rows, "directed": raw.directed,
+                "positions": [[100 * positions[i][0] / WIDTH, 100 * positions[i][1] / HEIGHT]
+                              for i in range(raw.size)],
+            }
+            self.edges = np.argwhere(raw.edges if raw.directed else np.triu(raw.edges, k=1)).tolist()
+            self.add("embed", "Node embedding", "The same layer encodes the features at each node.",
+                     encoder.input, rows=rows, projection=relu)
+            width = encoder.input.out_features
+            for i, layer in enumerate(encoder.messages, start=1):
+                self.add(f"incoming{i}", f"Neighbors {i}",
+                         "Read the average from outgoing neighbors, followed by the average from incoming neighbors.",
+                         layer, rows=rows, projection=lambda a: a[..., width:], source="input")
+                self.add(f"update{i}", f"Update {i}", "Combine both neighbor averages with the node's own features.",
+                         layer, rows=rows, projection=relu)
+            self.add("encoded", "Candidate features", "Combine the updated node with the mean of all updated nodes.",
+                     encoder.output, rows=rows, projection=relu)
 
     def graph(self, encoder, family, name, rows, shape):
         torch = self.torch
@@ -375,6 +405,10 @@ def rollout_trace(pg, name, variant, spec, weights, seed, steps, *, shifted=Fals
                         if recorder.topology is not None:
                             display["edges"] = [[worker, raw.size + job]
                                                 for worker in range(raw.worker, raw.size) for job in available]
+                    elif spec["family"] == "node_choice":
+                        display.update(available_actions=raw.available_actions().tolist(),
+                                       selected_nodes=raw.chosen.copy(),
+                                       context_nodes=np.flatnonzero(raw.context(raw.mask) >= 1).tolist())
                     observation, reward, terminated, truncated, info = env.step(action)
                     reward = float(np.mean(reward))
                     total_return += reward
@@ -472,8 +506,9 @@ def main():
     spec = specs[args.benchmark]
     steps = args.steps if args.steps is not None else PLAYBACK[args.benchmark][0]
     if args.shifted and spec["family"] not in LAYOUT_FAMILIES:
-        parser.error("--shifted is available for Graph Routing and Job Assignment.")
-    default_seed = LAYOUT_SEEDS["shifted"] if args.shifted else spec.get("test_seed_start", TEST_SEED_START)
+        parser.error("--shifted is available for benchmarks with shifted layouts.")
+    default_seed = (spec.get("replay_shift_seed", LAYOUT_SEEDS["shifted"]) if args.shifted
+                    else spec.get("test_seed_start", TEST_SEED_START))
     seed = args.env_seed if args.env_seed is not None else default_seed
     if not 1 <= steps <= 2000 or not 0 <= seed < 2**32 or args.train_seed < 0:
         parser.error("Use 1–2000 steps, an unsigned 32-bit environment seed, and a nonnegative training seed.")

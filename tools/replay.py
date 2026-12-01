@@ -35,6 +35,14 @@ PLAYBACK = {
     "highway_merge": (35, 14), "highway_intersection": (16, 14),
     "reacher": (50, 20), "simple_spread": (25, 9),
     "graph_routing": (12, 3), "job_assignment": (6, 2),
+    "sensor_placement": (3, 2), "relay_repair": (3, 2), "task_scheduling": (5, 2),
+    "conflict_selection": (4, 2),
+}
+NODE_LABELS = {
+    "sensor_placement": ("Site", "Covered", "Place a sensor"),
+    "relay_repair": ("Relay", "Connected", "Repair a relay"),
+    "task_scheduling": ("Task", "Prerequisites met", "Choose a ready task"),
+    "conflict_selection": ("Project", "Blocked", "Choose a compatible project"),
 }
 STATUS = {"success": "Success", "failure": "Failed", "collision": "Collision",
           "timeout": "Time limit", "": "Episode complete"}
@@ -142,7 +150,14 @@ def routing_positions(layout):
     return positions
 
 
-def layout_renderer(pg, env, family):
+def node_task_positions(env, name):
+    if env.directed:
+        return {node: (42 + 66 * (i % 5), 69 + 73 * (i // 5)) for i, node in enumerate(env.order)}
+    group_count = 2 if name == "relay_repair" and env.shifted else 1
+    return routing_positions(env.order.reshape(group_count, -1))
+
+
+def layout_renderer(pg, env, family, name):
     pg.font.init()
     font = pg.font.Font(None, 20)
     small = pg.font.Font(None, 17)
@@ -202,13 +217,44 @@ def layout_renderer(pg, env, family):
         total = sum(float(env.payoffs[worker, job]) for worker, job in enumerate(env.assigned))
         label(surface, f"Assignment payoff so far: {total:.2f}", (WIDTH // 2, 207))
 
+    def node_choice(surface):
+        positions = node_task_positions(env, name)
+        available = set(env.available_actions()) if len(env.chosen) < env.budget else set()
+        context = env.context(env.mask)
+        edges = env.edges if env.directed else np.triu(env.edges, k=1)
+        for a, b in zip(*np.nonzero(edges), strict=True):
+            start = pg.Vector2(positions[a])
+            end = pg.Vector2(positions[b])
+            pg.draw.line(surface, "#a9a196", start, end, 1)
+            if env.directed:
+                vector = (end - start).normalize()
+                point = end - 18 * vector
+                pg.draw.polygon(surface, MUTED, (point, point - 6 * vector.rotate(28),
+                                                      point - 6 * vector.rotate(-28)))
+        for node, (x, y) in positions.items():
+            picked = node in env.chosen
+            fill = RUST if picked else "#ead6a9" if context[node] >= 1 else SURFACE
+            pg.draw.circle(surface, fill, (x, y), 15)
+            pg.draw.circle(surface, BLUE if node in available else MUTED, (x, y), 15,
+                           2 if node in available else 1)
+            text = "S" if getattr(env, "source", None) == node else str(node + 1)
+            label(surface, text, (x, y), color=SURFACE if picked else INK)
+            label(surface, f"{env.weights[node]:.2f}", (x, y + 23), face=small)
+        remaining = env.budget - len(env.chosen)
+        _, state, instruction = NODE_LABELS[name]
+        label(surface, f"{instruction} · {remaining} moves left", (WIDTH // 2, 17))
+        label(surface, f"Blue ring: available · rust: chosen · gold: {state.lower()}",
+              (WIDTH // 2, 207), face=small)
+
     def draw():
         surface = pg.Surface((WIDTH, HEIGHT))
         surface.fill(PAPER)
         if family == "routing":
             routing(surface)
-        else:
+        elif family == "assignment":
             assignment(surface)
+        else:
+            node_choice(surface)
         return surface
 
     return draw
@@ -222,7 +268,7 @@ def environment_renderer(pg, env, benchmark, family):
     if family == "grid":
         return raw, lambda: grid_frame(pg, raw)
     if family in LAYOUT_FAMILIES:
-        return raw, layout_renderer(pg, raw, family)
+        return raw, layout_renderer(pg, raw, family, benchmark)
 
     def draw():
         # Draw at double resolution so joints and thin lines stay legible in the GIF.
@@ -440,8 +486,9 @@ def main():
     steps = default_steps if args.steps is None else args.steps
     fps = default_fps if args.fps is None else args.fps
     if args.shifted and spec["family"] not in LAYOUT_FAMILIES:
-        parser.error("--shifted is available for Graph Routing and Job Assignment.")
-    default_seed = LAYOUT_SEEDS["shifted"] if args.shifted else spec.get("test_seed_start", TEST_SEED_START)
+        parser.error("--shifted is available for benchmarks with shifted layouts.")
+    default_seed = (spec.get("replay_shift_seed", LAYOUT_SEEDS["shifted"]) if args.shifted
+                    else spec.get("test_seed_start", TEST_SEED_START))
     seed = default_seed if args.env_seed is None else args.env_seed
     if not 1 <= steps <= 2000 or not 1 <= fps <= 50 or not 0 <= seed < 2**32:
         parser.error("Use 1–2000 steps, 1–50 fps, and an unsigned 32-bit environment seed.")

@@ -14,11 +14,17 @@ ENVIRONMENT = {
     "spread": (("spread_env",), "mpe2"),
     "routing": (("routing_env",), "gymnasium"),
     "assignment": (("assignment_env",), "gymnasium"),
+    "node_choice": (("node_task",), "gymnasium"),
 }
 GRAPH = {
     "classic": "vector_graph", "grid": "grid_graph", "traffic": "traffic_graph",
     "reacher": "vector_graph", "spread": "spread_graph",
     "routing": "routing_graph", "assignment": "assignment_graph",
+    "node_choice": "node_graph",
+}
+NODE_TASKS = {
+    "sensor_placement": "sensors_env", "relay_repair": "relays_env",
+    "task_scheduling": "schedule_env", "conflict_selection": "conflict_env",
 }
 
 
@@ -26,6 +32,8 @@ def render(name, settings, variant):
     family = settings["family"]
     algorithm = settings["algorithm"]
     environment, package = ENVIRONMENT[family]
+    if family == "node_choice":
+        environment = (*environment, NODE_TASKS[name])
     if family == "classic" and algorithm == "ppo":
         environment = ("gym_slots", "classic_ppo_env")
     intersection = name == "highway_intersection"
@@ -33,6 +41,8 @@ def render(name, settings, variant):
         environment = ("intersection_env",)
     graph = GRAPH[family]
     baseline = "grid_cnn" if family == "grid" else "traffic_attention" if intersection else "mlp"
+    if family == "node_choice":
+        baseline = "node_mlp"
     model = graph if variant == "gnn" else baseline
     encoder_features = {"mlp": settings.get("mlp_width", 64),
                         "vector_graph": settings.get("graph_width", 64)}.get(model, 64)
@@ -49,7 +59,8 @@ def render(name, settings, variant):
         parts[-1] += f"\nNODE_FEATURES = {settings['features']!r}"
     sections = ["common", *environment, model]
     if algorithm == "dqn":
-        head = "relational_q_head" if family in ("routing", "assignment") else "q_head"
+        head = {"routing": "relational_q_head", "assignment": "relational_q_head",
+                "node_choice": "node_q_head"}.get(family, "q_head")
         sections.extend((head, "dqn"))
     else:
         sections.append("ppo")
@@ -71,7 +82,7 @@ def render(name, settings, variant):
                           "                next_values = target(next_states).gather(1, next_actions).squeeze(1)")
             if intersection:
                 training_env = "make_env(training=True)"
-            if family == "assignment":
+            if family in ("assignment", "node_choice"):
                 source = source.replace("action = env.action_space.sample()",
                                         "action = int(rng.choice(env.available_actions()))")
             source = source.replace("DQN_NEXT_VALUES", target).replace("DQN_TRAIN_ENV", training_env)
