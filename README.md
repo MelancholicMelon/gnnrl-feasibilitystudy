@@ -1,5 +1,5 @@
 # Standard RL vs. Graph RL
-
+Documentation website: https://melancholicmelon.github.io/gnnrl-feasibilitystudy/
 The two carts in the replay start in the same spot, with their poles leaning at the same angle. The MLP pushes right. The graph network pushes left. Both keep the pole up for 500 steps.
 
 There are ten pairs like this in the repo. Within each benchmark, the two agents use the same simulator, reward rules, training budget, and evaluation seeds. Open `baseline.py` and `gnn.py` side by side to see what each agent does with the observation. You can run either file on its own.
