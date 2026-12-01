@@ -109,6 +109,10 @@ Graph Routing and Job Assignment also test each selected checkpoint on 50 new la
 
 Pass `--shifted` to `tools/replay.py` or `tools/network_trace.py` to inspect one of these layouts with the bundled weights.
 
+### Rebuild the guided comparison
+
+The homepage lesson uses the shifted Graph Routing and Job Assignment traces. The routing wave illustrates how far a message can travel in each round. The feature strips, action scores, routes and assignments come from the saved policies. To rebuild the lesson from the bundled traces and result tables, run `python tools/build_docs.py --html-only`.
+
 ## Training recipes
 
 Look in `benchmarks.toml` for rollout lengths, update rates, and step budgets. CartPole uses short PPO rollouts. The Acrobot encoders have similar parameter counts. Highway Fast takes its discount and update schedule from the simulator's DQN example, with the longitudinal position centered on the controlled car. [RL Baselines3 Zoo PPO settings](https://github.com/DLR-RM/rl-baselines3-zoo/blob/master/hyperparams/ppo.yml) · [RL Baselines3 Zoo DQN settings](https://github.com/DLR-RM/rl-baselines3-zoo/blob/master/hyperparams/dqn.yml) · [HighwayEnv DQN example](https://highway-env.farama.org/quickstart/#training-an-agent)

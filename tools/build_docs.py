@@ -12,6 +12,7 @@ import subprocess
 import sys
 
 from layout_eval import FILES as LAYOUT_FILES, RULES
+from lesson_data import write_lesson
 from report import algorithm_label, format_duration
 from run_matrix import LAYOUT_FAMILIES, LAYOUT_SEEDS, ROOT, TEST_SEED_START, VARIANTS, benchmarks
 
@@ -64,17 +65,19 @@ def code_block(command):
     return f'<div class="code"><pre><code>{escape(command)}</code></pre><button type="button" data-copy>Copy</button></div>'
 
 
-def shell_page(title, body, prefix="", *, network=False, home=None):
+def shell_page(title, body, prefix="", *, network=False, lesson=False, home=None):
+    archive = f"{home}/tree/HEAD/benchmarks" if home else f"{prefix}benchmarks/index.html"
     home = home or f"{prefix}index.html"
-    extra = (f'  <link rel="stylesheet" href="{prefix}network.css">\n'
-             f'  <script defer src="{prefix}network.js"></script>\n') if network else ""
+    interactive = "network" if network else "lesson" if lesson else ""
+    extra = (f'  <link rel="stylesheet" href="{prefix}{interactive}.css">\n'
+             f'  <script defer src="{prefix}{interactive}.js"></script>\n') if interactive else ""
     return f"""<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{escape(title)}</title>
-  <meta name="description" content="Ten reinforcement learning benchmarks with replays, trained weights, and a look inside each network.">
+  <meta name="description" content="An animated comparison of reinforcement learning policies, with replays and results from twelve benchmarks.">
   <link rel="stylesheet" href="{prefix}site.css">
   <script defer src="{prefix}site.js"></script>
 {extra}</head>
@@ -82,7 +85,7 @@ def shell_page(title, body, prefix="", *, network=False, home=None):
   <a class="skip" href="#content">Skip to content</a>
   <header class="site-header"><nav class="wrap" aria-label="Main navigation">
     <a class="wordmark" href="{home}">RL and graph networks</a>
-    <div><a href="{home}#benchmarks">Benchmarks</a><a href="{REPOSITORY}">GitHub</a></div>
+    <div><a href="{archive}">Benchmarks</a><a href="{REPOSITORY}">GitHub</a></div>
   </nav></header>
   <main id="content" class="wrap">
 {body}
@@ -94,18 +97,30 @@ def shell_page(title, body, prefix="", *, network=False, home=None):
 """
 
 
-def homepage(specs):
+def benchmark_archive(specs):
     cards = []
     order = sorted(specs, key=lambda name: specs[name]["family"] not in LAYOUT_FAMILIES)
     for name in order:
         spec = specs[name]
         title, task, _ = TOPICS[name]
-        path = f"benchmarks/{name}"
+        path = name
         method = algorithm_label(name, spec)
         cards.append(f"""    <a class="card" href="{path}/index.html">
       <img src="{path}/replay.png" width="752" height="326" alt="" loading="lazy">
       <div class="card-copy"><h3>{escape(title)}</h3><p>{escape(task)}</p><small>{escape(method)}</small></div>
     </a>""")
+    body = f"""    <a class="back" href="../index.html#watch">← Watch the comparison</a>
+    <section id="benchmarks" class="detail-head">
+      <h1>Benchmark archive</h1>
+      <p>Find the full episodes, decision traces, and results from all twelve comparisons.</p>
+      <div class="gallery">
+{chr(10).join(cards)}
+      </div>
+    </section>"""
+    return shell_page("Benchmark archive · Standard RL vs. Graph RL", body, "../")
+
+
+def homepage():
     quick_start = code_block(
         "python3.13 -m venv .venv\n"
         "source .venv/bin/activate\n"
@@ -116,16 +131,39 @@ def homepage(specs):
         "python tools/run_matrix.py --only cartpole --jobs 2 --output runs/cartpole-study\n"
         "python tools/report.py --runs runs/cartpole-study --output runs/cartpole-report --allow-partial"
     )
-    body = f"""    <section class="intro">
-      <div>
-        <h1>Standard RL vs. Graph RL</h1>
-        <p>Give two agents the same road map. In this replay the graph policy finds a three-move route and the MLP runs out of moves. Across twelve benchmarks, both models get the same information. You can watch what each does with it.</p>
-        <div class="intro-links"><a class="primary" href="#benchmarks">Browse benchmarks</a><a href="benchmarks/graph_routing/shifted/network.html">Follow the routing decisions</a><a href="#quick-start">Run a demo locally</a></div>
+    body = f"""    <section id="watch" class="lesson">
+      <header class="lesson-intro">
+        <h1>How does a network find its way?</h1>
+        <p>Give two trained agents the same map. Follow one decision from the roads each agent sees to the turn it takes.</p>
+      </header>
+      <div id="lesson-player" class="lesson-player">
+        <div class="lesson-board" id="lesson-board">
+          <canvas id="lesson-canvas" width="1120" height="400" aria-label="The starting map and goal" role="img"></canvas>
+          <img class="lesson-poster" src="benchmarks/graph_routing/shifted/replay.png" width="752" height="326" alt="Side-by-side replay of both policies starting on the same road map">
+        </div>
+        <div class="lesson-caption" aria-live="polite">
+          <h2 id="lesson-title">Same map, same goal</h2>
+          <p id="lesson-description">Both agents start at the same node and get the same three exits.</p>
+        </div>
+        <div class="lesson-controls">
+          <button class="lesson-play" id="lesson-play" type="button" disabled>Play</button>
+          <button id="lesson-back" type="button" disabled>Back</button>
+          <button id="lesson-next" type="button" disabled>Next</button>
+          <output class="lesson-count" id="lesson-count"></output>
+          <progress id="lesson-progress" aria-label="Lesson progress" max="1" value="0"></progress>
+          <a class="lesson-source" id="lesson-source" href="benchmarks/graph_routing/index.html">Routing benchmark</a>
+        </div>
       </div>
-      <a class="featured" href="benchmarks/graph_routing/index.html">
-        <img src="benchmarks/graph_routing/shifted/replay.png" width="752" height="326" alt="Two policies routing on a map with a single bridge between clusters">
-        <span>Open Graph Routing</span>
-      </a>
+      <noscript><p><a href="benchmarks/graph_routing/shifted/replay.gif">Watch the recorded routing replay</a></p></noscript>
+    </section>
+    <section id="benchmarks" class="reading">
+      <h2>Follow the runs yourself</h2>
+      <p>The full viewers let you pause at a move and inspect its activations. The archive has the training curves and results across seeds.</p>
+      <ul class="lesson-links">
+        <li><a href="benchmarks/graph_routing/shifted/network.html">Step through Graph Routing</a></li>
+        <li><a href="benchmarks/job_assignment/shifted/network.html">Step through Job Assignment</a></li>
+        <li><a href="benchmarks/index.html">Browse all twelve benchmarks</a></li>
+      </ul>
     </section>
     <section id="quick-start" class="reading">
       <h2>Watch a replay in Pygame</h2>
@@ -133,20 +171,13 @@ def homepage(specs):
       {quick_start}
       <p>Press Space to pause, R to start over, or Esc to quit. Add <code>--gif runs/cartpole.gif</code> to save a copy without opening a window.</p>
     </section>
-    <section id="benchmarks">
-      <h2>Benchmarks</h2>
-      <p>Start with Graph Routing and Job Assignment to see how the models respond when the map or the payoffs change.</p>
-      <div class="gallery">
-{chr(10).join(cards)}
-      </div>
-    </section>
     <section class="reading">
       <h2>Train the CartPole pair</h2>
       <p>With the virtual environment active, run both models on seeds 0 through 4. On the machine used for the study, the MLP took about 10 seconds per seed and the graph network took about 16, plus evaluation.</p>
       {train}
       <p>Open <code>runs/cartpole-report/cartpole/README.md</code> to find the learning curves and the results for each seed.</p>
     </section>"""
-    return shell_page("Standard RL vs. Graph RL", body)
+    return shell_page("Standard RL vs. Graph RL", body, lesson=True)
 
 
 def shifted_results(name, spec, destination):
@@ -218,7 +249,7 @@ def benchmark_page(name, spec, destination):
     )
     recorded = (destination / "replay.txt").read_text().strip()
     unit = "joint environment steps" if name == "simple_spread" else "environment steps"
-    body = f"""    <a class="back" href="../../index.html#benchmarks">← All benchmarks</a>
+    body = f"""    <a class="back" href="../index.html#benchmarks">← All benchmarks</a>
     <section class="detail-head">
       <h1>{escape(title)}</h1>
       <p>{escape(task)}</p>
@@ -362,12 +393,14 @@ def main():
     args.specs = benchmarks()
     if args.output.resolve() != (ROOT / "docs").resolve():
         args.output.mkdir(parents=True, exist_ok=True)
-        for file in ("site.css", "site.js", "network.css", "network.js", "implementation.md"):
+        for file in ("site.css", "site.js", "network.css", "network.js", "lesson.css", "lesson.js", "implementation.md"):
             shutil.copyfile(ROOT / "docs" / file, args.output / file)
     with ThreadPoolExecutor(max_workers=4) as workers:
         list(workers.map(lambda name: export_benchmark(name, args), args.specs))
     (args.output / ".nojekyll").touch()
-    (args.output / "index.html").write_text(homepage(args.specs), encoding="utf-8")
+    write_lesson(args.output)
+    (args.output / "index.html").write_text(homepage(), encoding="utf-8")
+    (args.output / "benchmarks" / "index.html").write_text(benchmark_archive(args.specs), encoding="utf-8")
 
 
 if __name__ == "__main__":

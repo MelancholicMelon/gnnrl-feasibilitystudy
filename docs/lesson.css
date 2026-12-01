@@ -1,0 +1,42 @@
+.lesson-intro { max-width: 760px; margin-bottom: 1.2rem; }
+.lesson-intro h1 { font-size: clamp(2.45rem, 5.5vw, 4.65rem); margin-bottom: .22em; }
+.lesson-intro p { color: var(--muted); max-width: 63ch; }
+main > .lesson { margin-block: clamp(1.5rem, 4vw, 3rem); }
+.lesson-player { border: 1px solid #344355; background: #142134; color: #f7f0df; --focus: #f5d47f; }
+.lesson-board { aspect-ratio: 1060 / 410; position: relative; }
+.lesson-board canvas { display: none; height: 100%; width: 100%; }
+.lesson-player.ready canvas { display: block; }
+.lesson-poster { width: 100%; height: 100%; object-fit: contain; }
+.lesson-player.ready .lesson-poster { display: none; }
+.lesson-caption {
+  display: grid;
+  grid-template-columns: minmax(0, .68fr) minmax(0, 1fr);
+  align-items: baseline;
+  gap: .3rem 1.15rem;
+  border-top: 1px solid #425168;
+  padding: .9rem 1.2rem;
+}
+.lesson-caption h2 { font: 650 clamp(1.06rem, 2.1vw, 1.3rem)/1.3 system-ui, sans-serif; letter-spacing: 0; margin: 0; }
+.lesson-caption p { color: #cad3e0; line-height: 1.4; margin: 0; }
+.lesson-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem .65rem; padding: 0 1.2rem .95rem; }
+.lesson-controls button {
+  background: transparent;
+  color: #f7f0df;
+  border: 1px solid #8998ac;
+  border-radius: 2px;
+  padding: .25rem .68rem;
+  min-height: 42px;
+}
+.lesson-controls button:disabled { color: #a6afbe; border-color: #56667c; cursor: default; }
+.lesson-controls .lesson-play { min-width: 5rem; color: #142134; background: #f5d47f; border-color: #f5d47f; font-weight: 650; }
+.lesson-controls .lesson-play:disabled { color: #142134; opacity: .65; }
+.lesson-count { font-size: .84rem; color: #cad3e0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lesson-controls progress { flex: 1 1 5.5rem; height: 7px; min-width: 4rem; accent-color: #f5d47f; }
+.lesson-source { color: #b8d8ef; font-size: .88rem; }
+.lesson-links { display: flex; flex-wrap: wrap; gap: .55rem 1.2rem; margin: 0; padding: 0; list-style: none; }
+@media (max-width: 680px) {
+  .lesson-board { aspect-ratio: 430 / 480; }
+  .lesson-caption { grid-template-columns: minmax(0, 1fr); padding: .8rem .78rem; }
+  .lesson-controls { padding: 0 .78rem .82rem; }
+  .lesson-controls progress { order: 1; flex-basis: 100%; }
+}
