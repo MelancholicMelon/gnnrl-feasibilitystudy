@@ -96,8 +96,18 @@ For PPO, start at `collect()` to see what gets saved before the optimizer runs. 
 | HighwayEnv | Highways and merges flatten the vehicle table for an MLP. Intersection uses the controlled vehicle as the attention query over the vehicle table. | Each present vehicle is a node. Edges join vehicles within 60 metres of each other, and padded rows are masked. The readout combines the controlled vehicle's node with the mean over present vehicles. |
 | Reacher | The default MuJoCo state vector. | A chain joins the two joint nodes and the target node. The target node includes the target location and the fingertip position minus the target position. The readout preserves the order of the three nodes. |
 | Simple Spread | Each agent's local observation vector. One policy and value network is shared across all three agents. | Each agent's observation creates a graph of itself, three landmarks, and two other agents. The graph passes messages on all edges between distinct nodes, using relative offsets as edge features. The readout combines the observing agent with the mean over the other nodes. |
+| Graph Routing | The whole road map, the current node, the goal, and the three exits. The MLP flattens the table. | The GNN takes the maximum incoming value for each feature across the three neighbors. After three updates, one shared head scores the three exits. |
+| Job Assignment | The full payoff table, the workers still waiting, and the jobs still open. The MLP flattens the table. | An edge represents one worker–job pair. Each job combines a message from the worker choosing now with messages from the workers still waiting. A shared head scores the jobs, and both models exclude jobs that are already assigned. |
 
 HighwayEnv recomputes edges from each observation. MiniGrid keeps its grid connectivity fixed while cell features change. Simple Spread keeps its set of nodes fixed while their relative positions change.
+
+### Evaluate a change in distribution
+
+Graph Routing and Job Assignment also test each selected checkpoint on 50 new layouts from the training distribution (seeds 30000–30049) and 50 shifted layouts (40000–40049). The shifted maps have two clusters joined by one bridge. In shifted assignment, two jobs pay well for every worker. Both models get the same layouts and use the same reward rules.
+
+`python tools/report.py` writes `layout_episodes.csv`, `layout_summary.csv`, and a plot for each comparison. Routing uses breadth-first search to find the exact shortest path. Assignment uses maximum-weight matching to find the exact maximum payoff. The gap is the difference between that episode's exact return and the policy's return. Both comparisons also include a simple rule, either preferring exits not yet visited or taking the highest-paying open job for the current worker.
+
+Pass `--shifted` to `tools/replay.py` or `tools/network_trace.py` to inspect one of these layouts with the bundled weights.
 
 ## Training recipes
 

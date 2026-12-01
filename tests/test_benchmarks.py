@@ -59,6 +59,8 @@ def test_matched_environment_and_model_shapes(name):
                 assert policy.sample().shape == action.shape
                 assert torch.isfinite(value).all()
         for _ in range(3):
+            if name == "job_assignment":
+                action = left.available_actions()[0]
             left_step = left.step(action)
             right_step = right.step(action)
             np.testing.assert_array_equal(left_step[0], right_step[0])
@@ -69,6 +71,58 @@ def test_matched_environment_and_model_shapes(name):
     finally:
         left.close()
         right.close()
+
+
+@pytest.mark.parametrize("shifted", (False, True))
+def test_routing_is_connected_and_graph_scores_ignore_node_labels(shifted):
+    module = load("graph_routing", "gnn")
+    env = module.make_env(shifted=shifted)
+    obs, info = env.reset(seed=286)
+    np.testing.assert_array_equal(env.edges.sum(axis=1), 3)
+    assert (env.distances < env.size).all()
+    if shifted:
+        assert env.edges[np.ix_(*env.layout)].sum() == 1
+    policy = module.make_model(obs.shape, env.action_space.n)
+    permutation = np.random.default_rng(45).permutation(env.size)
+    reordered = obs[permutation].copy()
+    reordered[:, 5:] = reordered[:, 5:][:, permutation]
+    torch.testing.assert_close(policy(module.tensor(obs[None])), policy(module.tensor(reordered[None])))
+    for step in range(info["optimal_hops"]):
+        action = int(env.distances[env.exits[env.node]].argmin())
+        _, reward, terminated, truncated, _ = env.step(action)
+        assert not truncated
+        assert terminated == (step + 1 == info["optimal_hops"])
+        assert reward == int(terminated) - env.step_cost
+
+
+@pytest.mark.parametrize("variant", ("baseline", "gnn"))
+def test_assignment_excludes_used_jobs_from_action_selection(variant):
+    module = load("job_assignment", variant)
+    env = module.make_env(shifted=True)
+    obs, _ = env.reset(seed=286)
+    policy = module.make_model(obs.shape, env.action_space.n)
+    used = set()
+    for _ in range(env.size):
+        action = module.evaluation_action(policy, module.tensor(obs[None]))
+        assert action not in used
+        used.add(action)
+        obs, _, terminated, truncated, _ = env.step(action)
+        assert not truncated
+    assert terminated and len(used) == env.size
+    assert torch.isfinite(policy(module.tensor(obs[None]))).all()
+
+
+def test_assignment_graph_scores_follow_job_permutation():
+    module = load("job_assignment", "gnn")
+    env = module.make_env()
+    env.reset(seed=286)
+    obs, *_ = env.step(2)
+    order = [4, 2, 1, 5, 0, 3]
+    reordered = obs.copy()
+    reordered[:, :env.size] = obs[:, order]
+    reordered[:, -1] = obs[order, -1]
+    policy = module.make_model(obs.shape, env.action_space.n)
+    torch.testing.assert_close(policy(module.tensor(reordered[None])), policy(module.tensor(obs[None]))[:, order])
 
 
 def test_traffic_graph_masks_absent_and_distant_nodes():

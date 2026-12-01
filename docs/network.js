@@ -39,6 +39,11 @@ function activationColor(value, stage) {
 
 function nodePositions(topology) {
   const count = topology.nodes.length;
+  if (topology.positions) return topology.positions;
+  if (topology.kind === "assignment") {
+    const half = count / 2;
+    return topology.nodes.map((_, i) => [i < half ? 17 : 83, 12 + 76 * (i % half) / (half - 1)]);
+  }
   if (topology.kind === "grid") {
     const [width, height] = topology.dimensions;
     return topology.nodes.map((_, i) => [
@@ -179,6 +184,10 @@ class ModelPanel {
       if (topology.kind === "traffic" || topology.kind === "spread") {
         point.textContent = index === 0 ? (topology.kind === "traffic" ? "E" : "S") : index;
       }
+      if (topology.kind === "routing") point.textContent = index + 1;
+      if (topology.kind === "assignment") {
+        point.textContent = index < topology.nodes.length / 2 ? `W${index + 1}` : `J${index + 1 - topology.nodes.length / 2}`;
+      }
       point.title = label;
       point.setAttribute("aria-label", label);
       point.style.left = `${this.positions[index][0]}%`;
@@ -186,7 +195,14 @@ class ModelPanel {
       point.addEventListener("click", () => {
         this.node = index;
         this.followAgentCell = false;
-        if (!this.isNodeStage()) {
+        if (topology.kind === "assignment") {
+          const jobs = topology.nodes.length / 2;
+          const stageId = index < jobs ? "messages" : "encoded";
+          const firstJob = this.decision.available_actions[0];
+          this.stage = this.model.stages.find((stage) => stage.id === stageId);
+          this.otherRows[stageId] = index < jobs ? index * jobs + firstJob : index - jobs;
+          this.unit = 0;
+        } else if (!this.isNodeStage()) {
           this.stage = this.model.stages.find((stage) => stage.id === "embed");
           this.unit = 0;
         }
@@ -201,6 +217,8 @@ class ModelPanel {
       grid: "Each square talks to the squares directly above, below, left and right.",
       traffic: "Two cars share a link if they appear in the observation and their x/y distance is 0.6 or less in the network's input units.",
       spread: "Each node gets five messages, one from every other node.",
+      routing: "Blue marks the current node. Gold marks the goal. Each round uses the three roads touching a node.",
+      assignment: "Blue marks the current worker. Links connect workers still in line to jobs that are still open.",
     };
     graph.append(header, map, element("p", "trace-graph-caption", descriptions[topology.kind]));
     panel.append(graph);
@@ -220,6 +238,8 @@ class ModelPanel {
       point.hidden = Boolean(visible && !visible.includes(index));
       point.disabled = !this.decision;
       point.classList.toggle("agent-cell", index === this.decision?.agent_cell);
+      point.classList.toggle("current-node", index === this.decision?.current_node);
+      point.classList.toggle("goal-node", index === this.decision?.goal);
       point.setAttribute("aria-pressed", String(Boolean(this.decision && index === this.node)));
     });
     if (!this.decision) return;
@@ -279,6 +299,7 @@ class ModelPanel {
         this.action.textContent = `Applied torque (${applied.map(smallNumber.format).join(", ")})`;
       } else {
         this.action.textContent = this.model.actions[Array.isArray(action) ? action[agent] : action];
+        if (this.decision.exits) this.action.textContent += ` → Node ${this.decision.exits[action] + 1}`;
       }
       this.frame.setAttribute("aria-label", `Pygame frame before decision ${step}`);
       this.reward.textContent = `Reward ${smallNumber.format(this.decision.reward)} · Return ${smallNumber.format(this.decision.return)}`;
@@ -347,6 +368,11 @@ class ModelPanel {
         mark.classList.add("chosen");
         mark.firstChild.append(element("small", "chosen-label", "Selected"));
       }
+      if (stage.id === "decision" && this.decision.available_actions &&
+          !this.decision.available_actions.includes(i)) {
+        mark.classList.add("unavailable");
+        mark.firstChild.append(element("small", "chosen-label", "Assigned"));
+      }
       this.tensor.append(mark);
     });
     const bound = stage.min < 0 ? Math.max(-stage.min, stage.max) : stage.max;
@@ -380,6 +406,7 @@ async function showTrace() {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
     if (data.version !== 1) throw new Error("Unsupported trace version");
+    trace.dataset.benchmark = data.benchmark;
     const comparison = document.getElementById("trace-comparison");
     const panels = Object.entries(data.models).map(([variant, model]) =>
       new ModelPanel(comparison, model, data.tile, variant));
@@ -395,8 +422,9 @@ async function showTrace() {
       agent.replaceChildren(...agents.map((name, i) => new Option(name, i)));
       document.getElementById("trace-agent-control").hidden = false;
     }
+    const layout = data.layout === "shifted" ? "Shifted layout · " : "";
     document.getElementById("trace-source").textContent =
-      `Environment seed ${data.env_seed} · Training seed ${data.train_seed} · ${data.weights}`;
+      `${layout}Environment seed ${data.env_seed} · Training seed ${data.train_seed} · ${data.weights}`;
     const finalState = longest + 1;
     slider.max = finalState;
     let step = 1;

@@ -76,3 +76,21 @@ family = "spread"
 algorithm = "ippo"
 steps = 1500000
 training = { gamma = 0.95, epochs = 6, entropy_coef = 0.015 }
+
+[graph_routing]
+env = "GraphRouting-v0"
+family = "routing"
+algorithm = "dqn"
+double_dqn = true
+steps = 60000
+mlp_width = 80
+training = { gamma = 0.96, learning_rate = 0.001, learning_starts = 1000, batch_size = 32, replay_capacity = 20000, train_frequency = 4, target_frequency = 400 }
+
+[job_assignment]
+env = "JobAssignment-v0"
+family = "assignment"
+algorithm = "dqn"
+double_dqn = true
+steps = 60000
+mlp_width = 80
+training = { gamma = 1.0, learning_rate = 0.001, learning_starts = 1000, batch_size = 32, replay_capacity = 20000, train_frequency = 4, target_frequency = 400 }

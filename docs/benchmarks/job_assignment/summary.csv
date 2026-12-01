@@ -1,0 +1,3 @@
+benchmark,environment,algorithm,variant,seeds,parameters,final_return_mean,final_return_seed_sd,mean_training_seconds,selected_test_return_mean,selected_test_return_seed_sd,final_test_return_mean,final_test_return_seed_sd,selected_test_success_rate,selected_test_collision_rate
+job_assignment,JobAssignment-v0,dqn,baseline,5,11366,4.309741,0.056549,10.777,4.386121,0.059355,4.423449,0.042026,,
+job_assignment,JobAssignment-v0,dqn,gnn,5,8513,4.229246,0.042577,27.987,4.315858,0.095933,4.333016,0.110193,,

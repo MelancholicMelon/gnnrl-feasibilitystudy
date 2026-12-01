@@ -12,10 +12,13 @@ ENVIRONMENT = {
     "traffic": (("traffic_env",), "highway-env"),
     "reacher": (("gym_slots", "reacher_env"), "mujoco"),
     "spread": (("spread_env",), "mpe2"),
+    "routing": (("routing_env",), "gymnasium"),
+    "assignment": (("assignment_env",), "gymnasium"),
 }
 GRAPH = {
     "classic": "vector_graph", "grid": "grid_graph", "traffic": "traffic_graph",
     "reacher": "vector_graph", "spread": "spread_graph",
+    "routing": "routing_graph", "assignment": "assignment_graph",
 }
 
 
@@ -46,11 +49,15 @@ def render(name, settings, variant):
         parts[-1] += f"\nNODE_FEATURES = {settings['features']!r}"
     sections = ["common", *environment, model]
     if algorithm == "dqn":
-        sections.extend(("q_head", "dqn"))
+        head = "relational_q_head" if family in ("routing", "assignment") else "q_head"
+        sections.extend((head, "dqn"))
     else:
         sections.append("ppo")
     for section in sections:
         source = (TEMPLATES / f"{section}.py").read_text().strip()
+        if section == "common" and family == "routing":
+            source = source.replace('    if BENCHMARK == "acrobot":',
+                                    '    if BENCHMARK in ("acrobot", "graph_routing"):')
         if section == "vector_graph":
             width = settings.get("graph_node_width", 48)
             source = (source.replace("GRAPH_NODE_WIDTH", str(width))
@@ -59,10 +66,14 @@ def render(name, settings, variant):
         if section == "dqn":
             target = "next_values = target(next_states).max(dim=1).values"
             training_env = "make_env()"
-            if intersection:
+            if intersection or settings.get("double_dqn"):
                 target = ("next_actions = model(next_states).argmax(dim=1, keepdim=True)\n"
                           "                next_values = target(next_states).gather(1, next_actions).squeeze(1)")
+            if intersection:
                 training_env = "make_env(training=True)"
+            if family == "assignment":
+                source = source.replace("action = env.action_space.sample()",
+                                        "action = int(rng.choice(env.available_actions()))")
             source = source.replace("DQN_NEXT_VALUES", target).replace("DQN_TRAIN_ENV", training_env)
         parts.append(source)
     parts.append('if __name__ == "__main__":\n    main()')

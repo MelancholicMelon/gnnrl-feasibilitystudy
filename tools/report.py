@@ -26,6 +26,8 @@ INPUTS = {
     "traffic": "The MLP flattens the observed vehicle table. The GNN represents those same vehicles as nodes and connects nearby vehicles.",
     "reacher": "The MLP reads a state vector. The GNN groups the same measurements into two joint nodes and a target node.",
     "spread": "The MLP reads each agent’s local observation vector. The GNN represents the observed agents and landmarks as nodes.",
+    "routing": "Both models get the whole map, the destination, and the three exits. The MLP flattens the map. The GNN passes messages along the roads and scores each exit with the same head.",
+    "assignment": "Both models get all 36 payoffs, the current worker, and the remaining jobs. The GNN sends messages along worker–job edges and shares the scoring head across jobs.",
 }
 SUCCESS = {
     "cartpole": "lasting 500 steps",
@@ -36,11 +38,12 @@ SUCCESS = {
     "highway_fast": "completing the episode without a collision",
     "highway_merge": "passing the merge ramp without a collision",
     "highway_intersection": "reaching the destination without a collision",
+    "graph_routing": "reaching the destination within 12 moves",
 }
 
 
 def algorithm_label(name, spec):
-    return "Double DQN" if name == "highway_intersection" else ALGORITHMS[spec["algorithm"]]
+    return "Double DQN" if name == "highway_intersection" or spec.get("double_dqn") else ALGORITHMS[spec["algorithm"]]
 
 
 def read_traffic_reference(runs, name, spec):
@@ -287,6 +290,18 @@ def write_comparison_guide(directory, name, spec, summaries, step_label, runs, h
             f"[Saved GNN policy, seed 0]({graph_link}) · [Held-out data by seed](heldout.csv)",
             "",
         ]
+    if (directory / "layout_summary.csv").is_file():
+        guide += [
+            "## New and shifted layouts",
+            "",
+            "The selected checkpoints play 50 episodes from each layout distribution. "
+            "The plot shows return lost against an exact solution, with one dot per training seed for the learned policies.",
+            "",
+            "![Return lost on new and shifted layouts](layout_comparison.png)",
+            "",
+            "[Layout summary](layout_summary.csv) · [Episode data](layout_episodes.csv)",
+            "",
+        ]
     guide += [
         f"[Comparison index](../README.md) · "
         f"[Conventional script]({code}/baseline.py) · [GNN script]({code}/gnn.py) · "
@@ -354,6 +369,10 @@ def render(results, name, spec, output, runs):
     write_csv(directory / "summary.csv", summaries)
     if held_out:
         write_csv(directory / "heldout.csv", heldout)
+        if spec["family"] in ("routing", "assignment"):
+            from layout_eval import write_layout_report
+
+            write_layout_report(name, spec, runs, directory)
     write_comparison_guide(directory, name, spec, summaries, step_label, runs, held_out)
     return summaries
 

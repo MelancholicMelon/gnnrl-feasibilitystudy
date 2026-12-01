@@ -12,8 +12,8 @@ from pathlib import Path
 
 import numpy as np
 
-from replay import DOCS, PAPER, PLAYBACK, STATUS, environment_renderer, fit, load_script
-from run_matrix import ROOT, TEST_SEED_START, VARIANTS, benchmarks
+from replay import DOCS, HEIGHT, PAPER, PLAYBACK, STATUS, WIDTH, environment_renderer, fit, load_script, routing_positions
+from run_matrix import LAYOUT_FAMILIES, LAYOUT_SEEDS, ROOT, TEST_SEED_START, VARIANTS, benchmarks
 
 TILE_WIDTH, TILE_HEIGHT = 261, 168
 ATLAS_COLUMNS, ATLAS_ROWS = 8, 8
@@ -52,6 +52,9 @@ def actions_for(name, family, raw):
     if family == "grid":
         return {action.value: action.name.replace("_", " ").capitalize()
                 for action in raw.actions if action.value < raw.action_space.n}
+    if family in LAYOUT_FAMILIES:
+        label = "Exit" if family == "routing" else "Job"
+        return {index: f"{label} {index + 1}" for index in range(raw.action_space.n)}
     if name == "cartpole":
         return {0: "Push left", 1: "Push right"}
     if name == "acrobot":
@@ -89,12 +92,22 @@ class Activations:
             units = raw.config["observation"].get("features", ["presence", "x", "y", "vx", "vy"])
             if name == "highway_intersection":
                 units = [*units, "Relative x", "Relative y", "Relative vx", "Relative vy"]
+        if family == "routing":
+            rows = [f"Node {i}" for i in range(1, raw.size + 1)]
+            units = ["Current node", "Goal", *action_labels.values(), *[f"Road to {node}" for node in rows]]
+        if family == "assignment":
+            rows = [f"Worker {i}" for i in range(1, raw.size + 1)]
+            units = [*[f"{job} payoff" for job in action_labels.values()],
+                     "Current worker", "Later worker", "Matching job still available"]
         self.add("observation", "Observation", "The numbers the policy starts with for this move.",
                  rows=rows, units=units)
 
         if variant == "gnn":
             self.network = "Graph neural network"
-            self.graph(encoder, family, name, rows, shape)
+            if family in LAYOUT_FAMILIES:
+                self.relational(encoder, family, raw, rows, list(action_labels.values()))
+            else:
+                self.graph(encoder, family, name, rows, shape)
         elif family == "grid":
             self.network = "Convolutional neural network"
             self.add("grid_features", "Cell features",
@@ -127,7 +140,9 @@ class Activations:
 
         labels = list(action_labels.values())
         if dqn:
-            self.add("decision", "Q-values", "Each action has an estimated return. The policy picks the highest one.",
+            rule = ("The policy picks the highest score among available jobs. An assigned job still has a raw score, but it cannot be picked."
+                    if family == "assignment" else "Each action has an estimated return. The policy picks the highest one.")
+            self.add("decision", "Q-values", rule,
                      policy[1], units=labels)
         else:
             self.add("decision", "Actor mean" if policy.continuous else "Actor logits",
@@ -159,6 +174,45 @@ class Activations:
         # the per-head softmax from the same query, keys, values and padding mask.
         _, weights = layer.forward(*args, **(kwargs | {"need_weights": True, "average_attn_weights": False}))
         self.put("attention", weights.squeeze(2))
+
+    def relational(self, encoder, family, raw, rows, actions):
+        relu = self.torch.relu
+        if family == "routing":
+            positions = routing_positions(raw.layout)
+            self.topology = {
+                "kind": family, "nodes": rows,
+                "positions": [[100 * positions[i][0] / WIDTH, 100 * positions[i][1] / HEIGHT]
+                              for i in range(raw.size)],
+            }
+            self.edges = np.argwhere(np.triu(raw.edges, k=1)).tolist()
+            self.add("embed", "Node embedding", "Every node starts with flags for the current position, goal, and exits.",
+                     encoder.input, rows=rows, projection=relu)
+            width = encoder.input.out_features
+            for i, layer in enumerate(encoder.messages, start=1):
+                self.add(f"incoming{i}", f"Incoming {i}",
+                         "For each feature, take the largest value sent by any of the three neighboring nodes.",
+                         layer, rows=rows, projection=lambda a: a[..., width:], source="input")
+                self.add(f"update{i}", f"Update {i}",
+                         "Combine the node's features with the incoming values, then apply ReLU.",
+                         layer, rows=rows, projection=relu)
+            self.add("encoded", "Exit features", "Each exit uses the features of the node it leads to.",
+                     encoder.output, rows=actions, projection=relu)
+        else:
+            self.topology = {"kind": family, "nodes": rows + actions}
+            pairs = [f"{worker} → {job}" for worker in rows for job in actions]
+            self.add("edge_input", "Edge input",
+                     "Each edge has a payoff and flags that describe its worker and job.",
+                     encoder.edge, rows=pairs,
+                     units=["Payoff", "Current worker", "Later worker", "Job available"],
+                     projection=lambda a: a, source="input")
+            self.add("edge_embed", "Edge embedding", "The same dense layer reads each worker–job pair.",
+                     encoder.edge, rows=pairs, projection=relu)
+            self.add("messages", "Worker messages",
+                     "A worker sends a message based on this pair and its average embedding over available jobs.",
+                     encoder.message, rows=pairs, projection=relu)
+            self.add("encoded", "Job features",
+                     "For each job, combine the current worker's message with the average and maximum from later workers.",
+                     encoder.output, rows=actions, projection=relu)
 
     def graph(self, encoder, family, name, rows, shape):
         torch = self.torch
@@ -266,12 +320,12 @@ class Activations:
             hook.remove()
 
 
-def rollout_trace(pg, name, variant, spec, weights, seed, steps):
+def rollout_trace(pg, name, variant, spec, weights, seed, steps, *, shifted=False):
     from PIL import Image
     import torch
 
     script = load_script(name, variant)
-    env = script.make_env()
+    env = script.make_env(shifted=True) if shifted else script.make_env()
     try:
         observation, _ = env.reset(seed=seed)
         dqn = spec["algorithm"] == "dqn"
@@ -312,11 +366,20 @@ def rollout_trace(pg, name, variant, spec, weights, seed, steps):
                         matches = np.flatnonzero(observation[0, ..., 0] == script.OBJECT_TO_IDX["agent"])
                         if matches.size:
                             cell = int(matches[0])
+                    display = {}
+                    if spec["family"] == "routing":
+                        display.update(current_node=raw.node, goal=raw.goal, exits=raw.exits[raw.node].tolist())
+                    elif spec["family"] == "assignment":
+                        available = raw.available_actions().tolist()
+                        display.update(current_node=raw.worker, available_actions=available)
+                        if recorder.topology is not None:
+                            display["edges"] = [[worker, raw.size + job]
+                                                for worker in range(raw.worker, raw.size) for job in available]
                     observation, reward, terminated, truncated, info = env.step(action)
                     reward = float(np.mean(reward))
                     total_return += reward
                     decision = {"action": np.asarray(action).tolist(), "reward": reward,
-                                "return": total_return, "values": values}
+                                "return": total_return, "values": values, **display}
                     if continuous:
                         decision["applied_action"] = np.clip(
                             action, env.action_space.low, env.action_space.high).tolist()
@@ -331,7 +394,7 @@ def rollout_trace(pg, name, variant, spec, weights, seed, steps):
             frames.append(frame())
         finally:
             recorder.close()
-        if recorder.topology is not None and spec["family"] != "traffic":
+        if recorder.topology is not None and spec["family"] not in ("traffic", "assignment"):
             recorder.topology["edges"] = recorder.edges
         data = {"network": recorder.network, "stages": list(recorder.stages.values()),
                 "topology": recorder.topology, "actions": labels, "agents": agents,
@@ -360,7 +423,7 @@ def save_atlases(frames, variant, output):
     return files
 
 
-def export_trace(name, spec, weights, output, seed, train_seed, steps):
+def export_trace(name, spec, weights, output, seed, train_seed, steps, *, shifted=False):
     os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
     os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
     os.environ.setdefault("MPLCONFIGDIR", str(ROOT / "runs" / ".matplotlib"))
@@ -374,9 +437,11 @@ def export_trace(name, spec, weights, output, seed, train_seed, steps):
             "weights": "Validation-selected checkpoint",
             "tile": {"width": TILE_WIDTH, "height": TILE_HEIGHT, "columns": ATLAS_COLUMNS,
                      "page_size": ATLAS_COLUMNS * ATLAS_ROWS}, "models": {}}
+    if shifted:
+        data["layout"] = "shifted"
     try:
         for variant in VARIANTS:
-            entry, frames = rollout_trace(pg, name, variant, spec, weights[variant], seed, steps)
+            entry, frames = rollout_trace(pg, name, variant, spec, weights[variant], seed, steps, shifted=shifted)
             entry["atlases"] = save_atlases(frames, variant, output)
             stale.difference_update(output / file for file in entry["atlases"])
             data["models"][variant] = entry
@@ -398,6 +463,7 @@ def main():
     parser.add_argument("benchmark", choices=specs)
     parser.add_argument("--output", type=Path, required=True, help="Folder for the interactive page and recorded data.")
     parser.add_argument("--env-seed", type=int, help="Override the default held-out environment seed.")
+    parser.add_argument("--shifted", action="store_true", help="Use the shifted routing or assignment layouts.")
     parser.add_argument("--runs", type=Path, help="Load best_model.pt from this training directory.")
     parser.add_argument("--train-seed", type=int, default=0, help="Training seed to load with --runs.")
     parser.add_argument("--steps", type=int, help="Maximum recorded decisions for each policy.")
@@ -405,7 +471,10 @@ def main():
     args = parser.parse_args()
     spec = specs[args.benchmark]
     steps = args.steps if args.steps is not None else PLAYBACK[args.benchmark][0]
-    seed = args.env_seed if args.env_seed is not None else spec.get("test_seed_start", TEST_SEED_START)
+    if args.shifted and spec["family"] not in LAYOUT_FAMILIES:
+        parser.error("--shifted is available for Graph Routing and Job Assignment.")
+    default_seed = LAYOUT_SEEDS["shifted"] if args.shifted else spec.get("test_seed_start", TEST_SEED_START)
+    seed = args.env_seed if args.env_seed is not None else default_seed
     if not 1 <= steps <= 2000 or not 0 <= seed < 2**32 or args.train_seed < 0:
         parser.error("Use 1–2000 steps, an unsigned 32-bit environment seed, and a nonnegative training seed.")
     if args.runs is None and args.train_seed != 0:
@@ -416,7 +485,7 @@ def main():
     for path in weights.values():
         if not path.is_file():
             parser.error(f"Missing checkpoint {path}")
-    export_trace(args.benchmark, spec, weights, args.output, seed, args.train_seed, steps)
+    export_trace(args.benchmark, spec, weights, args.output, seed, args.train_seed, steps, shifted=args.shifted)
     if not args.assets_only:
         for asset in ("site.css", "site.js", "network.css", "network.js"):
             source = ROOT / "docs" / asset
@@ -425,7 +494,7 @@ def main():
                 shutil.copyfile(source, target)
         (args.output / "network.html").write_text(network_page(
             args.benchmark, prefix="", back=f"{REPOSITORY}/tree/HEAD/benchmarks/{args.benchmark}",
-            back_label="Benchmark code", home=REPOSITORY), encoding="utf-8")
+            back_label="Benchmark code", home=REPOSITORY, shifted=args.shifted), encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Graph Routing · Standard RL vs. Graph RL</title>
+  <meta name="description" content="Ten reinforcement learning benchmarks with replays, trained weights, and a look inside each network.">
+  <link rel="stylesheet" href="../../site.css">
+  <script defer src="../../site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header"><nav class="wrap" aria-label="Main navigation">
+    <a class="wordmark" href="../../index.html">RL and graph networks</a>
+    <div><a href="../../index.html#benchmarks">Benchmarks</a><a href="https://github.com/MelancholicMelon/gnnrl-feasibilitystudy">GitHub</a></div>
+  </nav></header>
+  <main id="content" class="wrap">
+    <a class="back" href="../../index.html#benchmarks">← All benchmarks</a>
+    <section class="detail-head">
+      <h1>Graph Routing</h1>
+      <p>Reach a destination on a new ten-node road map.</p>
+      <p class="metadata"><code>GraphRouting-v0</code> · Double DQN · 60,000 environment steps per run</p>
+    </section>
+    <div class="detail-grid">
+      <section>
+        <h2>Replay</h2>
+        <figure class="player">
+          <img id="replay-image" src="replay.png" width="752" height="326" alt="Side-by-side replay of the two Graph Routing policies on environment seed 20000">
+          <figcaption><button type="button" data-replay="replay-image" data-gif="replay.gif" data-poster="replay.png" aria-pressed="false">Play GIF</button>
+          <a href="replay.gif">Open GIF</a></figcaption>
+        </figure>
+        <p>Follow the blue trail. The gold node is the destination, and the numbered rust dots are the exits you can take next.</p>
+        <p>Both policies start from environment seed 20000. The weights come from training seed 0.</p>
+        <p><a href="network.html">Step through the two networks</a></p>
+        <pre class="output" aria-label="Recorded replay output"><code>baseline: 12 steps, return -0.720000 (Time limit)
+gnn: 2 steps, return 0.880000 (Success)</code></pre>
+      </section>
+      <section class="details">
+        <h2>Run it yourself</h2>
+        <p>From the repo root, activate the <a href="../../index.html#quick-start">Python environment</a> and open the pair in Pygame.</p>
+        <div class="code"><pre><code>python tools/replay.py graph_routing</code></pre><button type="button" data-copy>Copy</button></div>
+        <p>To save a GIF and a still image without opening a window, use <code>--gif</code>.</p>
+        <div class="code"><pre><code>python tools/replay.py graph_routing --gif runs/graph_routing.gif</code></pre><button type="button" data-copy>Copy</button></div>
+        <p>To train both models from scratch, run the five-seed comparison.</p>
+        <div class="code"><pre><code>python tools/run_matrix.py --only graph_routing --jobs 2 --output runs/graph_routing-study</code></pre><button type="button" data-copy>Copy</button></div>
+        <ul class="download-list">
+          <li><a href="https://github.com/MelancholicMelon/gnnrl-feasibilitystudy/tree/HEAD/benchmarks/graph_routing">Training scripts</a></li>
+          <li><a href="baseline.pt" download>Conventional weights</a></li>
+          <li><a href="gnn.pt" download>GNN weights</a></li>
+        </ul>
+      </section>
+    </div>
+    <section>
+      <h2>Results across five training seeds</h2>
+      <div class="table-scroll"><table>
+        <thead><tr><th scope="col">Model</th><th scope="col">Test return (mean ± SD)</th><th scope="col">Parameters</th><th scope="col">Training time per seed</th></tr></thead>
+        <tbody><tr><th scope="row">Conventional</th><td>-0.298 ± 0.0688</td><td>18,803</td><td>8.8 s</td></tr>
+<tr><th scope="row">Graph neural network</th><td>0.859 ± 0</td><td>5,337</td><td>27.2 s</td></tr></tbody>
+      </table></div>
+      <p>For each seed, the checkpoint with the highest mean validation return gets 20 fresh test episodes. The table averages those episodes within each seed, then reports the mean and standard deviation of the five seed scores. Training time excludes validation and testing.</p>
+      <div class="figures">
+        <figure><a href="learning_curve.png"><img src="learning_curve.png" alt="Validation learning curves for both models" loading="lazy"></a><figcaption>Validation return as training progresses</figcaption></figure>
+        <figure><a href="paired_seeds.png"><img src="paired_seeds.png" alt="Paired held-out return and elapsed training time for each seed" loading="lazy"></a><figcaption>Held-out return and training time by seed</figcaption></figure>
+      </div>
+      <ul class="download-list"><li><a href="summary.csv">Summary CSV</a></li><li><a href="checkpoints.csv">Validation CSV</a></li><li><a href="heldout.csv">Held-out CSV</a></li></ul>
+    </section>
+    <section>
+      <h2>When the layout changes</h2>
+      <p>Two clusters share a single bridge. The number of nodes and exits stays the same. The fixed rule takes the goal exit when it is adjacent. Otherwise it prefers an unvisited exit.</p>
+      <div class="detail-grid">
+        <figure class="player">
+          <img id="shifted-replay" src="shifted/replay.png" width="752" height="326" alt="Two policies on the same shifted layout" loading="lazy">
+          <figcaption><button type="button" data-replay="shifted-replay" data-gif="shifted/replay.gif" data-poster="shifted/replay.png" aria-pressed="false">Play GIF</button>
+          <a href="shifted/network.html">Inspect decisions on this layout</a></figcaption>
+        </figure>
+        <div>
+          <p>The replay uses shifted seed 40000 and the same saved policies as above.</p>
+          <div class="code"><pre><code>python tools/replay.py graph_routing --shifted</code></pre><button type="button" data-copy>Copy</button></div>
+        </div>
+      </div>
+      <p>Each of the five selected checkpoints plays 50 fresh episodes per distribution. The fixed rule plays those same 50 episodes once. The gap is the return left on the table compared with the exact solution for that episode.</p>
+      <div class="table-scroll"><table>
+        <thead><tr><th scope="col">Policy</th><th scope="col">Layout</th><th scope="col">Mean return</th><th scope="col">Mean gap</th><th scope="col">Optimal episodes</th><th scope="col">Arrived</th></tr></thead>
+        <tbody><tr><th scope="row">Conventional</th><td>New</td><td>-0.334</td><td>1.189</td><td>17.2%</td><td>24.8%</td></tr>
+<tr><th scope="row">Graph network</th><td>New</td><td>0.855</td><td>0.000</td><td>100.0%</td><td>100.0%</td></tr>
+<tr><th scope="row">Unvisited exit</th><td>New</td><td>0.765</td><td>0.090</td><td>30.0%</td><td>100.0%</td></tr>
+<tr><th scope="row">Conventional</th><td>Shifted</td><td>-0.529</td><td>1.328</td><td>10.0%</td><td>12.4%</td></tr>
+<tr><th scope="row">Graph network</th><td>Shifted</td><td>0.581</td><td>0.218</td><td>80.0%</td><td>85.2%</td></tr>
+<tr><th scope="row">Unvisited exit</th><td>Shifted</td><td>0.530</td><td>0.268</td><td>34.0%</td><td>90.0%</td></tr></tbody>
+      </table></div>
+      <div class="figures"><figure><a href="layout_comparison.png"><img src="layout_comparison.png" alt="Return lost against an exact solution on new and shifted layouts" loading="lazy"></a><figcaption>Dots show results by training seed. The fixed rule has one result per layout group. A smaller gap is better.</figcaption></figure></div>
+      <ul class="download-list"><li><a href="layout_summary.csv">Layout summary CSV</a></li><li><a href="layout_episodes.csv">Episode CSV</a></li></ul>
+    </section>
+  </main>
+  <footer class="wrap site-footer"><a href="../../index.html#quick-start">Quick start</a>
+    <a href="https://github.com/MelancholicMelon/gnnrl-feasibilitystudy/blob/HEAD/docs/implementation.md">Implementation guide</a></footer>
+</body>
+</html>

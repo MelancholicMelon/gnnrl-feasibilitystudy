@@ -17,6 +17,8 @@ import tomllib
 ROOT = Path(__file__).resolve().parent.parent
 VARIANTS = ("baseline", "gnn")
 SEEDS = range(5)
+LAYOUT_FAMILIES = ("routing", "assignment")
+LAYOUT_SEEDS = {"usual": 30_000, "shifted": 40_000}
 EVAL_SEEDS = tuple(range(10_000, 10_020))
 TEST_SEED_START = 20_000
 
@@ -140,6 +142,7 @@ def run_matrix(args, affinity):
         available.put(cpu)
     specs = benchmarks()
     selected = args.only or [
+        "graph_routing", "job_assignment",
         "highway_intersection", "highway_merge", "highway_fast", "simple_spread",
         "minigrid_doorkey", "minigrid_dynamic_obstacles", "reacher",
         "minigrid_empty", "acrobot", "cartpole",

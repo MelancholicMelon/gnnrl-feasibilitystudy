@@ -5,14 +5,14 @@ from __future__ import annotations
 import argparse
 from dataclasses import dataclass
 from importlib.util import module_from_spec, spec_from_file_location
-from math import ceil, cos, sin
+from math import ceil, cos, sin, tau
 import os
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import numpy as np
 
-from run_matrix import ROOT, TEST_SEED_START, VARIANTS, benchmarks
+from run_matrix import LAYOUT_FAMILIES, LAYOUT_SEEDS, ROOT, TEST_SEED_START, VARIANTS, benchmarks
 
 if TYPE_CHECKING:
     from pygame import Surface
@@ -34,6 +34,7 @@ PLAYBACK = {
     "minigrid_doorkey": (90, 5), "highway_fast": (30, 12),
     "highway_merge": (35, 14), "highway_intersection": (16, 14),
     "reacher": (50, 20), "simple_spread": (25, 9),
+    "graph_routing": (12, 3), "job_assignment": (6, 2),
 }
 STATUS = {"success": "Success", "failure": "Failed", "collision": "Collision",
           "timeout": "Time limit", "": "Episode complete"}
@@ -129,6 +130,90 @@ def grid_frame(pg, env):
     return canvas
 
 
+def routing_positions(layout):
+    positions = {}
+    groups = len(layout)
+    for group, nodes in enumerate(layout):
+        center = WIDTH * (group + .5) / groups
+        for index, node in enumerate(nodes):
+            angle = tau * index / len(nodes) - tau / 4
+            positions[node] = (round(center + (62 if groups == 2 else 113) * cos(angle)),
+                               round(106 + 68 * sin(angle)))
+    return positions
+
+
+def layout_renderer(pg, env, family):
+    pg.font.init()
+    font = pg.font.Font(None, 20)
+    small = pg.font.Font(None, 17)
+
+    def label(surface, text, position, *, color=INK, face=font):
+        image = face.render(text, True, color)
+        surface.blit(image, image.get_rect(center=position))
+
+    def routing(surface):
+        positions = routing_positions(env.layout)
+        for a, b in zip(*np.nonzero(np.triu(env.edges, k=1)), strict=True):
+            pg.draw.line(surface, "#a9a196", positions[a], positions[b], 1)
+        if len(env.path) > 1:
+            pg.draw.lines(surface, BLUE, False, [positions[node] for node in env.path], 3)
+        exits = {node: port + 1 for port, node in enumerate(env.exits[env.node])}
+        for node, position in positions.items():
+            fill = BLUE if node == env.node else "#f4d391" if node == env.goal else SURFACE
+            pg.draw.circle(surface, fill, position, 15)
+            pg.draw.circle(surface, INK, position, 15, 1)
+            label(surface, str(node + 1), position, color=SURFACE if node == env.node else INK)
+            if node in exits and env.node != env.goal:
+                x, y = position
+                pg.draw.circle(surface, RUST, (x + 14, y - 12), 8)
+                label(surface, str(exits[node]), (x + 14, y - 12), color=SURFACE, face=small)
+        label(surface, f"Start {env.start + 1} · Goal {env.goal + 1} · Best route {env.distances[env.start]} moves",
+              (WIDTH // 2, 17))
+        label(surface, "Blue: current node and trail · numbered dots: exits", (WIDTH // 2, 207), face=small)
+
+    def assignment(surface):
+        left, top = 71, 45
+        column, row = 42, 24
+        for job in range(env.size):
+            x = left + job * column + column // 2
+            label(surface, f"J{job + 1}", (x, top - 10), color=INK if env.available[job] else MUTED, face=small)
+        for worker in range(env.size):
+            y = top + worker * row
+            current = worker == env.worker
+            if current:
+                pg.draw.rect(surface, "#e7edf3", (14, y, left - 16, row - 1))
+            label(surface, f"W{worker + 1}", (43, y + row // 2), color=BLUE if current else INK, face=small)
+            for job in range(env.size):
+                payoff = float(env.payoffs[worker, job])
+                selected = worker < len(env.assigned) and env.assigned[worker] == job
+                if selected:
+                    fill = RUST
+                elif env.available[job] and worker >= env.worker:
+                    fill = tuple(round(a + payoff * (b - a)) for a, b in zip(
+                        (249, 244, 234), (173, 194, 211), strict=True))
+                else:
+                    fill = WASH
+                x = left + job * column
+                pg.draw.rect(surface, fill, (x, y, column - 2, row - 2))
+                label(surface, f"{payoff:.2f}", (x + column // 2, y + row // 2),
+                      color=SURFACE if selected else INK, face=small)
+        title = f"Worker {env.worker + 1} picks next" if env.worker < env.size else "All workers assigned"
+        label(surface, title, (WIDTH // 2, 17))
+        total = sum(float(env.payoffs[worker, job]) for worker, job in enumerate(env.assigned))
+        label(surface, f"Assignment payoff so far: {total:.2f}", (WIDTH // 2, 207))
+
+    def draw():
+        surface = pg.Surface((WIDTH, HEIGHT))
+        surface.fill(PAPER)
+        if family == "routing":
+            routing(surface)
+        else:
+            assignment(surface)
+        return surface
+
+    return draw
+
+
 def environment_renderer(pg, env, benchmark, family):
     """Read simulator state for display. Policy observations still come from the training script."""
     raw = env.env.unwrapped if hasattr(env, "agents_per_env") else env.unwrapped
@@ -136,6 +221,8 @@ def environment_renderer(pg, env, benchmark, family):
         return raw, road_renderer(pg, raw, benchmark)
     if family == "grid":
         return raw, lambda: grid_frame(pg, raw)
+    if family in LAYOUT_FAMILIES:
+        return raw, layout_renderer(pg, raw, family)
 
     def draw():
         # Draw at double resolution so joints and thin lines stay legible in the GIF.
@@ -210,10 +297,10 @@ def environment_renderer(pg, env, benchmark, family):
     return raw, draw
 
 
-def rollout(pg, script, weights, benchmark, spec, seed, max_steps):
+def rollout(pg, script, weights, benchmark, spec, seed, max_steps, *, shifted=False):
     import torch
 
-    env = script.make_env()
+    env = script.make_env(shifted=True) if shifted else script.make_env()
     try:
         observation, _ = env.reset(seed=seed)
         if spec["algorithm"] == "dqn":
@@ -341,6 +428,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("benchmark", choices=specs)
     parser.add_argument("--env-seed", type=int, help="Override the default held-out environment seed.")
+    parser.add_argument("--shifted", action="store_true", help="Use the shifted routing or assignment layouts.")
     parser.add_argument("--runs", type=Path, help="Use checkpoints from this training directory.")
     parser.add_argument("--train-seed", type=int, default=0, help="Training seed to load with --runs.")
     parser.add_argument("--gif", type=Path, help="Save a headless GIF and a PNG poster with this basename.")
@@ -351,7 +439,10 @@ def main():
     default_steps, default_fps = PLAYBACK[args.benchmark]
     steps = default_steps if args.steps is None else args.steps
     fps = default_fps if args.fps is None else args.fps
-    seed = spec.get("test_seed_start", TEST_SEED_START) if args.env_seed is None else args.env_seed
+    if args.shifted and spec["family"] not in LAYOUT_FAMILIES:
+        parser.error("--shifted is available for Graph Routing and Job Assignment.")
+    default_seed = LAYOUT_SEEDS["shifted"] if args.shifted else spec.get("test_seed_start", TEST_SEED_START)
+    seed = default_seed if args.env_seed is None else args.env_seed
     if not 1 <= steps <= 2000 or not 1 <= fps <= 50 or not 0 <= seed < 2**32:
         parser.error("Use 1–2000 steps, 1–50 fps, and an unsigned 32-bit environment seed.")
     if args.runs is None and args.train_seed != 0:
@@ -379,7 +470,7 @@ def main():
             if not path.is_file():
                 parser.exit(1, f"Missing checkpoint {path}\n")
             script = load_script(args.benchmark, variant)
-            clips.append(rollout(pg, script, path, args.benchmark, spec, seed, steps))
+            clips.append(rollout(pg, script, path, args.benchmark, spec, seed, steps, shifted=args.shifted))
             last = clips[-1][-1]
             print(f"{variant}: {last.step} steps, return {last.reward:.6f} ({last.status})")
         screen = Screen(pg, spec["env"], seed)

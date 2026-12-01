@@ -11,8 +11,9 @@ import shutil
 import subprocess
 import sys
 
+from layout_eval import FILES as LAYOUT_FILES, RULES
 from report import algorithm_label, format_duration
-from run_matrix import ROOT, TEST_SEED_START, VARIANTS, benchmarks
+from run_matrix import LAYOUT_FAMILIES, LAYOUT_SEEDS, ROOT, TEST_SEED_START, VARIANTS, benchmarks
 
 
 REPOSITORY = "https://github.com/MelancholicMelon/gnnrl-feasibilitystudy"
@@ -37,6 +38,10 @@ TOPICS = {
                 "Watch the gap between the tip of the arm and the orange target. The shoulder and elbow each get their own torque."),
     "simple_spread": ("Simple Spread", "Send three agents to cover three landmarks.",
                       "The colored dots are agents. The pale rings are the spots they're trying to cover. Watch who heads for the same ring."),
+    "graph_routing": ("Graph Routing", "Reach a destination on a new ten-node road map.",
+                      "Follow the blue trail. The gold node is the destination, and the numbered rust dots are the exits you can take next."),
+    "job_assignment": ("Job Assignment", "Assign six workers to six jobs for the highest total payoff.",
+                       "Each row is a worker and each column is a job. A large payoff now can use up a job another worker needs later."),
 }
 TRACE_TIPS = {
     "cartpole": "Click Pole on the graph. Node embedding shows the pole's own features. Neighbor mean shows the values it gets from the cart.",
@@ -49,6 +54,8 @@ TRACE_TIPS = {
     "highway_intersection": "Open Attention weights on the left and switch between the two heads. Then step forward and watch the links change on the right.",
     "reacher": "Click Actor mean to see the two torques the policy asks for. Then select Target on the graph and inspect Node features to see what the target node knows.",
     "simple_spread": "Switch agents without moving the decision slider. Open Observation to see what changes, or Edge messages to see what one node sends to another.",
+    "graph_routing": "Select the goal node, then a node a few roads away. Step through Incoming 1, 2, and 3 to see what each round reads from its neighbors. Open Q-values to compare the three exits.",
+    "job_assignment": "Select a worker to see a message it sends to an open job. Then select a job to see what it gets from the current worker and the workers still in line.",
 }
 RESULT_FILES = ("summary.csv", "checkpoints.csv", "heldout.csv", "learning_curve.png", "paired_seeds.png")
 
@@ -89,7 +96,9 @@ def shell_page(title, body, prefix="", *, network=False, home=None):
 
 def homepage(specs):
     cards = []
-    for name, spec in specs.items():
+    order = sorted(specs, key=lambda name: specs[name]["family"] not in LAYOUT_FAMILIES)
+    for name in order:
+        spec = specs[name]
         title, task, _ = TOPICS[name]
         path = f"benchmarks/{name}"
         method = algorithm_label(name, spec)
@@ -110,12 +119,12 @@ def homepage(specs):
     body = f"""    <section class="intro">
       <div>
         <h1>Standard RL vs. Graph RL</h1>
-        <p>Two CartPole agents start in the same spot and push in opposite directions. Both make it to 500 steps. Follow that first decision through their networks, or pick one of the other nine benchmarks.</p>
-        <div class="intro-links"><a class="primary" href="#benchmarks">Browse benchmarks</a><a href="benchmarks/cartpole/network.html">Look inside CartPole</a><a href="#quick-start">Run a demo locally</a></div>
+        <p>Give two agents the same road map. In this replay the graph policy finds a three-move route and the MLP runs out of moves. Across twelve benchmarks, both models get the same information. You can watch what each does with it.</p>
+        <div class="intro-links"><a class="primary" href="#benchmarks">Browse benchmarks</a><a href="benchmarks/graph_routing/shifted/network.html">Follow the routing decisions</a><a href="#quick-start">Run a demo locally</a></div>
       </div>
-      <a class="featured" href="benchmarks/cartpole/index.html">
-        <img src="benchmarks/cartpole/replay.png" width="752" height="326" alt="Two trained CartPole policies balancing on the same environment seed">
-        <span>Open the CartPole replay</span>
+      <a class="featured" href="benchmarks/graph_routing/index.html">
+        <img src="benchmarks/graph_routing/shifted/replay.png" width="752" height="326" alt="Two policies routing on a map with a single bridge between clusters">
+        <span>Open Graph Routing</span>
       </a>
     </section>
     <section id="quick-start" class="reading">
@@ -126,6 +135,7 @@ def homepage(specs):
     </section>
     <section id="benchmarks">
       <h2>Benchmarks</h2>
+      <p>Start with Graph Routing and Job Assignment to see how the models respond when the map or the payoffs change.</p>
       <div class="gallery">
 {chr(10).join(cards)}
       </div>
@@ -137,6 +147,54 @@ def homepage(specs):
       <p>Open <code>runs/cartpole-report/cartpole/README.md</code> to find the learning curves and the results for each seed.</p>
     </section>"""
     return shell_page("Standard RL vs. Graph RL", body)
+
+
+def shifted_results(name, spec, destination):
+    family = spec["family"]
+    if family not in LAYOUT_FAMILIES:
+        return ""
+    changed = ("Two clusters share a single bridge. The number of nodes and exits stays the same."
+               if family == "routing" else
+               "Two jobs have high payoffs for every worker. Workers differ in what they can earn from the other jobs.")
+    labels = {"baseline": "Conventional", "gnn": "Graph network", "rule": RULES[family]}
+    with (destination / "layout_summary.csv").open(newline="") as file:
+        entries = list(csv.DictReader(file))
+    rows = []
+    for row in entries:
+        layout = "Shifted" if row["layout"] == "shifted" else "New"
+        arrived = f"<td>{float(row['arrival_rate']):.1%}</td>" if family == "routing" else ""
+        rows.append(f'<tr><th scope="row">{escape(labels[row["variant"]])}</th><td>{layout}</td>'
+                    f'<td>{float(row["mean_return"]):.3f}</td><td>{float(row["mean_gap"]):.3f}</td>'
+                    f'<td>{float(row["optimal_rate"]):.1%}</td>{arrived}</tr>')
+    arrivals = '<th scope="col">Arrived</th>' if family == "routing" else ""
+    seed = LAYOUT_SEEDS["shifted"]
+    if family == "routing":
+        reference = "The fixed rule takes the goal exit when it is adjacent. Otherwise it prefers an unvisited exit."
+    else:
+        reference = "The fixed rule gives the current worker whichever open job pays them the most."
+    return f"""
+    <section>
+      <h2>When the layout changes</h2>
+      <p>{changed} {reference}</p>
+      <div class="detail-grid">
+        <figure class="player">
+          <img id="shifted-replay" src="shifted/replay.png" width="752" height="326" alt="Two policies on the same shifted layout" loading="lazy">
+          <figcaption><button type="button" data-replay="shifted-replay" data-gif="shifted/replay.gif" data-poster="shifted/replay.png" aria-pressed="false">Play GIF</button>
+          <a href="shifted/network.html">Inspect decisions on this layout</a></figcaption>
+        </figure>
+        <div>
+          <p>The replay uses shifted seed {seed} and the same saved policies as above.</p>
+          {code_block(f"python tools/replay.py {name} --shifted")}
+        </div>
+      </div>
+      <p>Each of the five selected checkpoints plays 50 fresh episodes per distribution. The fixed rule plays those same 50 episodes once. The gap is the return left on the table compared with the exact solution for that episode.</p>
+      <div class="table-scroll"><table>
+        <thead><tr><th scope="col">Policy</th><th scope="col">Layout</th><th scope="col">Mean return</th><th scope="col">Mean gap</th><th scope="col">Optimal episodes</th>{arrivals}</tr></thead>
+        <tbody>{chr(10).join(rows)}</tbody>
+      </table></div>
+      <div class="figures"><figure><a href="layout_comparison.png"><img src="layout_comparison.png" alt="Return lost against an exact solution on new and shifted layouts" loading="lazy"></a><figcaption>Dots show results by training seed. The fixed rule has one result per layout group. A smaller gap is better.</figcaption></figure></div>
+      <ul class="download-list"><li><a href="layout_summary.csv">Layout summary CSV</a></li><li><a href="layout_episodes.csv">Episode CSV</a></li></ul>
+    </section>"""
 
 
 def benchmark_page(name, spec, destination):
@@ -206,18 +264,18 @@ def benchmark_page(name, spec, destination):
         <figure><a href="paired_seeds.png"><img src="paired_seeds.png" alt="Paired held-out return and elapsed training time for each seed" loading="lazy"></a><figcaption>Held-out return and training time by seed</figcaption></figure>
       </div>
       <ul class="download-list"><li><a href="summary.csv">Summary CSV</a></li><li><a href="checkpoints.csv">Validation CSV</a></li><li><a href="heldout.csv">Held-out CSV</a></li></ul>
-    </section>"""
+    </section>{shifted_results(name, spec, destination)}"""
     return shell_page(f"{title} · Standard RL vs. Graph RL", body, "../../")
 
 
-def network_page(name, prefix="../../", back="index.html", back_label=None, home=None):
+def network_page(name, prefix="../../", back="index.html", back_label=None, home=None, *, shifted=False):
     title, _, _ = TOPICS[name]
     title = escape(title)
     back_label = escape(back_label or f"{TOPICS[name][0]} benchmark")
-    example = code_block(
-        f"python tools/network_trace.py {name} --output runs/{name}-trace\n"
-        f"python3 -m http.server 8001 --directory runs/{name}-trace"
-    )
+    flag = " --shifted" if shifted else ""
+    output = f"runs/{name}{'-shifted' if shifted else ''}-trace"
+    example = code_block(f"python tools/network_trace.py {name}{flag} --output {output}\n"
+                         f"python3 -m http.server 8001 --directory {output}")
     body = f"""    <a class="back" href="{escape(back, quote=True)}">← {back_label}</a>
     <section class="detail-head network-heading">
       <h1>Inside {title}</h1>
@@ -252,11 +310,28 @@ def network_page(name, prefix="../../", back="index.html", back_label=None, home
                       prefix, network=True, home=home)
 
 
+def export_episode(name, runs, target, *, shifted=False):
+    target.mkdir(parents=True, exist_ok=True)
+    flags = ["--shifted"] if shifted else []
+    replay = subprocess.run(
+        [sys.executable, str(ROOT / "tools" / "replay.py"), name,
+         "--runs", str(runs), "--gif", str(target / "replay.gif"), *flags],
+        check=True, text=True, stdout=subprocess.PIPE,
+    )
+    (target / "replay.txt").write_text(replay.stdout)
+    subprocess.run(
+        [sys.executable, str(ROOT / "tools" / "network_trace.py"), name,
+         "--runs", str(runs), "--output", str(target), "--assets-only", *flags], check=True,
+    )
+
+
 def export_benchmark(name, args):
     target = args.output / "benchmarks" / name
     target.mkdir(parents=True, exist_ok=True)
+    spec = args.specs[name]
+    has_shift = spec["family"] in LAYOUT_FAMILIES
     if not args.html_only:
-        for file in RESULT_FILES:
+        for file in (*RESULT_FILES, *(LAYOUT_FILES if has_shift else ())):
             shutil.copyfile(args.report / name / file, target / file)
         for variant in VARIANTS:
             source = ROOT / "benchmarks" / name / f"{variant}.py"
@@ -265,19 +340,14 @@ def export_benchmark(name, args):
             if hashlib.sha256(source.read_bytes()).hexdigest() != config["script_sha256"]:
                 raise ValueError(f"Source for {name}/{variant} changed since these weights were trained")
             shutil.copyfile(run / "best_model.pt", target / f"{variant}.pt")
-        replay = subprocess.run(
-            [sys.executable, str(ROOT / "tools" / "replay.py"), name,
-             "--runs", str(args.runs), "--gif", str(target / "replay.gif")],
-            check=True, text=True, stdout=subprocess.PIPE,
-        )
-        (target / "replay.txt").write_text(replay.stdout)
-        subprocess.run(
-            [sys.executable, str(ROOT / "tools" / "network_trace.py"), name,
-             "--runs", str(args.runs), "--output", str(target), "--assets-only"],
-            check=True,
-        )
-    (target / "index.html").write_text(benchmark_page(name, args.specs[name], target), encoding="utf-8")
+        export_episode(name, args.runs, target)
+        if has_shift:
+            export_episode(name, args.runs, target / "shifted", shifted=True)
+    (target / "index.html").write_text(benchmark_page(name, spec, target), encoding="utf-8")
     (target / "network.html").write_text(network_page(name), encoding="utf-8")
+    if has_shift:
+        (target / "shifted" / "network.html").write_text(
+            network_page(name, prefix="../../../", back="../index.html", shifted=True), encoding="utf-8")
     print(f"Wrote {target / 'index.html'}", flush=True)
 
 
@@ -292,7 +362,7 @@ def main():
     args.specs = benchmarks()
     if args.output.resolve() != (ROOT / "docs").resolve():
         args.output.mkdir(parents=True, exist_ok=True)
-        for file in ("site.css", "site.js", "network.css", "network.js"):
+        for file in ("site.css", "site.js", "network.css", "network.js", "implementation.md"):
             shutil.copyfile(ROOT / "docs" / file, args.output / file)
     with ThreadPoolExecutor(max_workers=4) as workers:
         list(workers.map(lambda name: export_benchmark(name, args), args.specs))
