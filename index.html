@@ -18,12 +18,12 @@
     <section class="intro">
       <div>
         <h1>Standard RL vs. Graph RL</h1>
-        <p>Two CartPole agents start in the same spot and push in opposite directions. Both make it to 500 steps. Follow that first decision through their networks, or pick one of the other nine benchmarks.</p>
-        <div class="intro-links"><a class="primary" href="#benchmarks">Browse benchmarks</a><a href="benchmarks/cartpole/network.html">Look inside CartPole</a><a href="#quick-start">Run a demo locally</a></div>
+        <p>Give two agents the same road map. In this replay the graph policy finds a three-move route and the MLP runs out of moves. Across twelve benchmarks, both models get the same information. You can watch what each does with it.</p>
+        <div class="intro-links"><a class="primary" href="#benchmarks">Browse benchmarks</a><a href="benchmarks/graph_routing/shifted/network.html">Follow the routing decisions</a><a href="#quick-start">Run a demo locally</a></div>
       </div>
-      <a class="featured" href="benchmarks/cartpole/index.html">
-        <img src="benchmarks/cartpole/replay.png" width="752" height="326" alt="Two trained CartPole policies balancing on the same environment seed">
-        <span>Open the CartPole replay</span>
+      <a class="featured" href="benchmarks/graph_routing/index.html">
+        <img src="benchmarks/graph_routing/shifted/replay.png" width="752" height="326" alt="Two policies routing on a map with a single bridge between clusters">
+        <span>Open Graph Routing</span>
       </a>
     </section>
     <section id="quick-start" class="reading">
@@ -37,7 +37,16 @@ python tools/replay.py cartpole</code></pre><button type="button" data-copy>Copy
     </section>
     <section id="benchmarks">
       <h2>Benchmarks</h2>
+      <p>Start with Graph Routing and Job Assignment to see how the models respond when the map or the payoffs change.</p>
       <div class="gallery">
+    <a class="card" href="benchmarks/graph_routing/index.html">
+      <img src="benchmarks/graph_routing/replay.png" width="752" height="326" alt="" loading="lazy">
+      <div class="card-copy"><h3>Graph Routing</h3><p>Reach a destination on a new ten-node road map.</p><small>Double DQN</small></div>
+    </a>
+    <a class="card" href="benchmarks/job_assignment/index.html">
+      <img src="benchmarks/job_assignment/replay.png" width="752" height="326" alt="" loading="lazy">
+      <div class="card-copy"><h3>Job Assignment</h3><p>Assign six workers to six jobs for the highest total payoff.</p><small>Double DQN</small></div>
+    </a>
     <a class="card" href="benchmarks/cartpole/index.html">
       <img src="benchmarks/cartpole/replay.png" width="752" height="326" alt="" loading="lazy">
       <div class="card-copy"><h3>CartPole</h3><p>Balance a pole by moving a cart along a track.</p><small>PPO</small></div>

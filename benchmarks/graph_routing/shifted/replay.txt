@@ -1,0 +1,2 @@
+baseline: 12 steps, return -0.720000 (Time limit)
+gnn: 3 steps, return 0.820000 (Success)
