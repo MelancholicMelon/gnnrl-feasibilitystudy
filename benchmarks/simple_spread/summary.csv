@@ -1,0 +1,3 @@
+benchmark,environment,algorithm,variant,seeds,parameters,final_return_mean,final_return_seed_sd,mean_training_seconds,selected_test_return_mean,selected_test_return_seed_sd,final_test_return_mean,final_test_return_seed_sd,selected_test_success_rate,selected_test_collision_rate
+simple_spread,simple_spread_v4,ippo,baseline,5,5766,-20.390263,0.716588,509.999,-20.922687,0.776316,-20.991051,0.490177,,
+simple_spread,simple_spread_v4,ippo,gnn,5,11734,-17.617580,0.927091,1156.601,-17.263777,0.723697,-17.411159,0.671478,,

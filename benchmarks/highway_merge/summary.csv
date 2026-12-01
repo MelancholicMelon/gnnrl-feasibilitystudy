@@ -1,0 +1,3 @@
+benchmark,environment,algorithm,variant,seeds,parameters,final_return_mean,final_return_seed_sd,mean_training_seconds,selected_test_return_mean,selected_test_return_seed_sd,final_test_return_mean,final_test_return_seed_sd,selected_test_success_rate,selected_test_collision_rate
+highway_merge,merge-v1,dqn,baseline,5,20485,13.614099,0.092230,690.980,13.935866,0.122144,13.972956,0.166603,1.000000,0.000000
+highway_merge,merge-v1,dqn,gnn,5,11525,13.568787,0.060066,755.636,13.943289,0.059782,13.940990,0.035566,1.000000,0.000000

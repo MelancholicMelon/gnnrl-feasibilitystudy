@@ -1,0 +1,3 @@
+benchmark,environment,algorithm,variant,seeds,parameters,final_return_mean,final_return_seed_sd,mean_training_seconds,selected_test_return_mean,selected_test_return_seed_sd,final_test_return_mean,final_test_return_seed_sd,selected_test_success_rate,selected_test_collision_rate
+minigrid_doorkey,MiniGrid-DoorKey-6x6-v0,ppo,baseline,5,66080,0.919150,0.059256,558.857,0.918850,0.034004,0.967225,0.000912,0.950000,
+minigrid_doorkey,MiniGrid-DoorKey-6x6-v0,ppo,gnn,5,10040,0.957525,0.022037,623.252,0.860625,0.085990,0.928075,0.040366,0.890000,

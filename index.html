@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Standard RL vs. Graph RL</title>
+  <meta name="description" content="Ten reinforcement learning benchmarks with replays, trained weights, and a look inside each network.">
+  <link rel="stylesheet" href="site.css">
+  <script defer src="site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header"><nav class="wrap" aria-label="Main navigation">
+    <a class="wordmark" href="index.html">RL and graph networks</a>
+    <div><a href="index.html#benchmarks">Benchmarks</a><a href="https://github.com/MelancholicMelon/gnnrl-feasibilitystudy">GitHub</a></div>
+  </nav></header>
+  <main id="content" class="wrap">
+    <section class="intro">
+      <div>
+        <h1>Standard RL vs. Graph RL</h1>
+        <p>Two CartPole agents start in the same spot and push in opposite directions. Both make it to 500 steps. Follow that first decision through their networks, or pick one of the other nine benchmarks.</p>
+        <div class="intro-links"><a class="primary" href="#benchmarks">Browse benchmarks</a><a href="benchmarks/cartpole/network.html">Look inside CartPole</a><a href="#quick-start">Run a demo locally</a></div>
+      </div>
+      <a class="featured" href="benchmarks/cartpole/index.html">
+        <img src="benchmarks/cartpole/replay.png" width="752" height="326" alt="Two trained CartPole policies balancing on the same environment seed">
+        <span>Open the CartPole replay</span>
+      </a>
+    </section>
+    <section id="quick-start" class="reading">
+      <h2>Watch a replay in Pygame</h2>
+      <p>The repo includes the trained weights. Run these commands from the repo root on Linux x86-64 with Python 3.13.</p>
+      <div class="code"><pre><code>python3.13 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python tools/replay.py cartpole</code></pre><button type="button" data-copy>Copy</button></div>
+      <p>Press Space to pause, R to start over, or Esc to quit. Add <code>--gif runs/cartpole.gif</code> to save a copy without opening a window.</p>
+    </section>
+    <section id="benchmarks">
+      <h2>Benchmarks</h2>
+      <div class="gallery">
+    <a class="card" href="benchmarks/cartpole/index.html">
+      <img src="benchmarks/cartpole/replay.png" width="752" height="326" alt="" loading="lazy">
+      <div class="card-copy"><h3>CartPole</h3><p>Balance a pole by moving a cart along a track.</p><small>PPO</small></div>
+    </a>
+    <a class="card" href="benchmarks/acrobot/index.html">
+      <img src="benchmarks/acrobot/replay.png" width="752" height="326" alt="" loading="lazy">
+      <div class="card-copy"><h3>Acrobot</h3><p>Swing two linked arms until the tip reaches the line.</p><small>DQN</small></div>
+    </a>
+    <a class="card" href="benchmarks/minigrid_empty/index.html">
+      <img src="benchmarks/minigrid_empty/replay.png" width="752" height="326" alt="" loading="lazy">
+      <div class="card-copy"><h3>MiniGrid Empty</h3><p>Find the green goal in an empty room.</p><small>PPO</small></div>
+    </a>
+    <a class="card" href="benchmarks/minigrid_dynamic_obstacles/index.html">
+      <img src="benchmarks/minigrid_dynamic_obstacles/replay.png" width="752" height="326" alt="" loading="lazy">
+      <div class="card-copy"><h3>MiniGrid Dynamic Obstacles</h3><p>Reach the goal while the blue obstacles move.</p><small>PPO</small></div>
+    </a>
+    <a class="card" href="benchmarks/minigrid_doorkey/index.html">
+      <img src="benchmarks/minigrid_doorkey/replay.png" width="752" height="326" alt="" loading="lazy">
+      <div class="card-copy"><h3>MiniGrid DoorKey</h3><p>Pick up a key, open the door, and reach the goal.</p><small>PPO</small></div>
+    </a>
+    <a class="card" href="benchmarks/highway_fast/index.html">
+      <img src="benchmarks/highway_fast/replay.png" width="752" height="326" alt="" loading="lazy">
+      <div class="card-copy"><h3>Highway Fast</h3><p>Keep moving on a multilane road without hitting another car.</p><small>DQN</small></div>
+    </a>
+    <a class="card" href="benchmarks/highway_merge/index.html">
+      <img src="benchmarks/highway_merge/replay.png" width="752" height="326" alt="" loading="lazy">
+      <div class="card-copy"><h3>Highway Merge</h3><p>Pass the ramp while other cars merge into traffic.</p><small>DQN</small></div>
+    </a>
+    <a class="card" href="benchmarks/highway_intersection/index.html">
+      <img src="benchmarks/highway_intersection/replay.png" width="752" height="326" alt="" loading="lazy">
+      <div class="card-copy"><h3>Highway Intersection</h3><p>Cross an intersection with traffic from other directions.</p><small>Double DQN</small></div>
+    </a>
+    <a class="card" href="benchmarks/reacher/index.html">
+      <img src="benchmarks/reacher/replay.png" width="752" height="326" alt="" loading="lazy">
+      <div class="card-copy"><h3>Reacher</h3><p>Move a two-joint arm toward the target.</p><small>PPO</small></div>
+    </a>
+    <a class="card" href="benchmarks/simple_spread/index.html">
+      <img src="benchmarks/simple_spread/replay.png" width="752" height="326" alt="" loading="lazy">
+      <div class="card-copy"><h3>Simple Spread</h3><p>Send three agents to cover three landmarks.</p><small>Independent PPO with shared parameters</small></div>
+    </a>
+      </div>
+    </section>
+    <section class="reading">
+      <h2>Train the CartPole pair</h2>
+      <p>With the virtual environment active, run both models on seeds 0 through 4. On the machine used for the study, the MLP took about 10 seconds per seed and the graph network took about 16, plus evaluation.</p>
+      <div class="code"><pre><code>python tools/run_matrix.py --only cartpole --jobs 2 --output runs/cartpole-study
+python tools/report.py --runs runs/cartpole-study --output runs/cartpole-report --allow-partial</code></pre><button type="button" data-copy>Copy</button></div>
+      <p>Open <code>runs/cartpole-report/cartpole/README.md</code> to find the learning curves and the results for each seed.</p>
+    </section>
+  </main>
+  <footer class="wrap site-footer"><a href="index.html#quick-start">Quick start</a>
+    <a href="https://github.com/MelancholicMelon/gnnrl-feasibilitystudy/blob/HEAD/docs/implementation.md">Implementation guide</a></footer>
+</body>
+</html>
