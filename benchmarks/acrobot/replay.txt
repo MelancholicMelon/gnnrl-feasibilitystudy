@@ -1,2 +1,0 @@
-baseline: 80 steps, return -79.000000 (Success)
-gnn: 63 steps, return -62.000000 (Success)

@@ -58,7 +58,7 @@ main > .detail-head { margin: 1.15rem 0 2rem; }
 .details { min-width: 0; }
 .player { margin: 0 0 1rem; background: var(--wash); border: 1px solid var(--line); }
 .player img { width: 100%; }
-.player figcaption { display: flex; gap: .9rem; align-items: center; padding: .55rem .75rem; }
+.player figcaption { display: flex; flex-wrap: wrap; gap: .55rem .9rem; align-items: center; padding: .55rem .75rem; }
 .player button { padding: .28rem .63rem; border-radius: 2px; background: var(--accent); color: white; border: 1px solid var(--accent); }
 .output { background: var(--wash); border-left: 2px solid var(--line); padding: .65rem .8rem; margin: .75rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .download-list { display: flex; flex-wrap: wrap; list-style: none; gap: .35rem 1rem; padding: 0; }

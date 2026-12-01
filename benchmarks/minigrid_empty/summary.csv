@@ -1,3 +1,0 @@
-benchmark,environment,algorithm,variant,seeds,parameters,final_return_mean,final_return_seed_sd,mean_training_seconds,selected_test_return_mean,selected_test_return_seed_sd,final_test_return_mean,final_test_return_seed_sd,selected_test_success_rate,selected_test_collision_rate
-minigrid_empty,MiniGrid-Empty-8x8-v0,ppo,baseline,5,109088,0.961328,0.000000,196.724,0.961328,0.000000,0.961328,0.000000,1.000000,
-minigrid_empty,MiniGrid-Empty-8x8-v0,ppo,gnn,5,10040,0.961328,0.000000,268.254,0.961328,0.000000,0.961328,0.000000,1.000000,

@@ -1,3 +1,0 @@
-benchmark,environment,algorithm,variant,seeds,parameters,final_return_mean,final_return_seed_sd,mean_training_seconds,selected_test_return_mean,selected_test_return_seed_sd,final_test_return_mean,final_test_return_seed_sd,selected_test_success_rate,selected_test_collision_rate
-acrobot,Acrobot-v1,dqn,baseline,5,68355,-83.610000,7.232168,114.693,-82.500000,4.292144,-81.780000,2.155690,1.000000,
-acrobot,Acrobot-v1,dqn,gnn,5,69283,-151.830000,107.297819,140.605,-88.060000,13.447974,-137.100000,91.898640,0.990000,

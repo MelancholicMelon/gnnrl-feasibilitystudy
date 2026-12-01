@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Benchmark archive · Standard RL vs. Graph RL</title>
-  <meta name="description" content="An animated comparison of reinforcement learning policies, with replays and results from twelve benchmarks.">
+  <meta name="description" content="Guided comparisons of conventional and graph policies across ten reinforcement learning benchmarks.">
   <link rel="stylesheet" href="../site.css">
   <script defer src="../site.js"></script>
 </head>
@@ -18,53 +18,45 @@
     <a class="back" href="../index.html#watch">← Watch the comparison</a>
     <section id="benchmarks" class="detail-head">
       <h1>Benchmark archive</h1>
-      <p>Find the full episodes, decision traces, and results from all twelve comparisons.</p>
+      <p>Each benchmark has a short guided comparison. Open its results from the demonstration when you want the full record.</p>
       <div class="gallery">
-    <a class="card" href="graph_routing/index.html">
+    <a class="card" href="graph_routing/shifted/watch.html">
       <img src="graph_routing/replay.png" width="752" height="326" alt="" loading="lazy">
       <div class="card-copy"><h3>Graph Routing</h3><p>Reach a destination on a new ten-node road map.</p><small>Double DQN</small></div>
     </a>
-    <a class="card" href="job_assignment/index.html">
+    <a class="card" href="job_assignment/shifted/watch.html">
       <img src="job_assignment/replay.png" width="752" height="326" alt="" loading="lazy">
       <div class="card-copy"><h3>Job Assignment</h3><p>Assign six workers to six jobs for the highest total payoff.</p><small>Double DQN</small></div>
     </a>
-    <a class="card" href="cartpole/index.html">
-      <img src="cartpole/replay.png" width="752" height="326" alt="" loading="lazy">
-      <div class="card-copy"><h3>CartPole</h3><p>Balance a pole by moving a cart along a track.</p><small>PPO</small></div>
+    <a class="card" href="sensor_placement/shifted/watch.html">
+      <img src="sensor_placement/replay.png" width="752" height="326" alt="" loading="lazy">
+      <div class="card-copy"><h3>Sensor Placement</h3><p>Cover as much demand as possible with three sensors.</p><small>Double DQN</small></div>
     </a>
-    <a class="card" href="acrobot/index.html">
-      <img src="acrobot/replay.png" width="752" height="326" alt="" loading="lazy">
-      <div class="card-copy"><h3>Acrobot</h3><p>Swing two linked arms until the tip reaches the line.</p><small>DQN</small></div>
+    <a class="card" href="relay_repair/shifted/watch.html">
+      <img src="relay_repair/replay.png" width="752" height="326" alt="" loading="lazy">
+      <div class="card-copy"><h3>Relay Repair</h3><p>Bring three relays back online to reconnect customers.</p><small>Double DQN</small></div>
     </a>
-    <a class="card" href="minigrid_empty/index.html">
-      <img src="minigrid_empty/replay.png" width="752" height="326" alt="" loading="lazy">
-      <div class="card-copy"><h3>MiniGrid Empty</h3><p>Find the green goal in an empty room.</p><small>PPO</small></div>
+    <a class="card" href="task_scheduling/shifted/watch.html">
+      <img src="task_scheduling/replay.png" width="752" height="326" alt="" loading="lazy">
+      <div class="card-copy"><h3>Task Scheduling</h3><p>Choose five tasks in order while respecting prerequisites.</p><small>Double DQN</small></div>
     </a>
-    <a class="card" href="minigrid_dynamic_obstacles/index.html">
-      <img src="minigrid_dynamic_obstacles/replay.png" width="752" height="326" alt="" loading="lazy">
-      <div class="card-copy"><h3>MiniGrid Dynamic Obstacles</h3><p>Reach the goal while the blue obstacles move.</p><small>PPO</small></div>
+    <a class="card" href="conflict_selection/shifted/watch.html">
+      <img src="conflict_selection/replay.png" width="752" height="326" alt="" loading="lazy">
+      <div class="card-copy"><h3>Conflict Selection</h3><p>Pick the highest-value set of compatible projects.</p><small>Double DQN</small></div>
     </a>
-    <a class="card" href="minigrid_doorkey/index.html">
+    <a class="card" href="minigrid_doorkey/watch.html">
       <img src="minigrid_doorkey/replay.png" width="752" height="326" alt="" loading="lazy">
       <div class="card-copy"><h3>MiniGrid DoorKey</h3><p>Pick up a key, open the door, and reach the goal.</p><small>PPO</small></div>
     </a>
-    <a class="card" href="highway_fast/index.html">
+    <a class="card" href="highway_fast/watch.html">
       <img src="highway_fast/replay.png" width="752" height="326" alt="" loading="lazy">
       <div class="card-copy"><h3>Highway Fast</h3><p>Keep moving on a multilane road without hitting another car.</p><small>DQN</small></div>
     </a>
-    <a class="card" href="highway_merge/index.html">
-      <img src="highway_merge/replay.png" width="752" height="326" alt="" loading="lazy">
-      <div class="card-copy"><h3>Highway Merge</h3><p>Pass the ramp while other cars merge into traffic.</p><small>DQN</small></div>
-    </a>
-    <a class="card" href="highway_intersection/index.html">
+    <a class="card" href="highway_intersection/watch.html">
       <img src="highway_intersection/replay.png" width="752" height="326" alt="" loading="lazy">
       <div class="card-copy"><h3>Highway Intersection</h3><p>Cross an intersection with traffic from other directions.</p><small>Double DQN</small></div>
     </a>
-    <a class="card" href="reacher/index.html">
-      <img src="reacher/replay.png" width="752" height="326" alt="" loading="lazy">
-      <div class="card-copy"><h3>Reacher</h3><p>Move a two-joint arm toward the target.</p><small>PPO</small></div>
-    </a>
-    <a class="card" href="simple_spread/index.html">
+    <a class="card" href="simple_spread/watch.html">
       <img src="simple_spread/replay.png" width="752" height="326" alt="" loading="lazy">
       <div class="card-copy"><h3>Simple Spread</h3><p>Send three agents to cover three landmarks.</p><small>Independent PPO with shared parameters</small></div>
     </a>

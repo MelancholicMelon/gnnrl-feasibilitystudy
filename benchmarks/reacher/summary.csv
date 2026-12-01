@@ -1,3 +1,0 @@
-benchmark,environment,algorithm,variant,seeds,parameters,final_return_mean,final_return_seed_sd,mean_training_seconds,selected_test_return_mean,selected_test_return_seed_sd,final_test_return_mean,final_test_return_seed_sd,selected_test_success_rate,selected_test_collision_rate
-reacher,Reacher-v5,ppo,baseline,5,5061,-5.891703,0.324915,191.988,-5.925145,0.469863,-5.936540,0.458148,,
-reacher,Reacher-v5,ppo,gnn,5,14517,-5.655840,0.605824,208.489,-5.673755,0.136702,-5.857888,0.314578,,

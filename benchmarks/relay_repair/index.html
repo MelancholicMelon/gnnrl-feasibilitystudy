@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Relay Repair · Standard RL vs. Graph RL</title>
+  <meta name="description" content="Guided comparisons of conventional and graph policies across ten reinforcement learning benchmarks.">
+  <link rel="stylesheet" href="../../site.css">
+  <script defer src="../../site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header"><nav class="wrap" aria-label="Main navigation">
+    <a class="wordmark" href="../../index.html">RL and graph networks</a>
+    <div><a href="../../benchmarks/index.html">Benchmarks</a><a href="https://github.com/MelancholicMelon/gnnrl-feasibilitystudy">GitHub</a></div>
+  </nav></header>
+  <main id="content" class="wrap">
+    <a class="back" href="../index.html#benchmarks">← All benchmarks</a>
+    <section class="detail-head">
+      <h1>Relay Repair</h1>
+      <p>Bring three relays back online to reconnect customers.</p>
+      <p class="metadata"><code>RelayRepair-v0</code> · Double DQN · 40,000 environment steps per run</p>
+      <p><a href="shifted/watch.html">Watch the guided comparison</a></p>
+    </section>
+    <div class="detail-grid">
+      <section>
+        <h2>Replay</h2>
+        <figure class="player">
+          <img id="replay-image" src="replay.png" width="752" height="326" alt="Side-by-side replay of the two Relay Repair policies on environment seed 20000">
+          <figcaption><button type="button" data-replay="replay-image" data-gif="replay.gif" data-poster="replay.png" aria-pressed="false">Play GIF</button>
+          <a href="replay.gif">Open GIF</a></figcaption>
+        </figure>
+        <p>The source is marked S. A repair can be worth very little until a second relay connects it to the source.</p>
+        <p>Both policies start from environment seed 20000. The weights come from training seed 0.</p>
+        <p><a href="network.html">Step through the two networks</a></p>
+        <pre class="output" aria-label="Recorded replay output"><code>baseline: 3 steps, return 0.295330 (Episode complete)
+gnn: 3 steps, return 0.342562 (Episode complete)</code></pre>
+      </section>
+      <section class="details">
+        <h2>Run it yourself</h2>
+        <p>From the repo root, activate the <a href="../../index.html#quick-start">Python environment</a> and open the pair in Pygame.</p>
+        <div class="code"><pre><code>python tools/replay.py relay_repair</code></pre><button type="button" data-copy>Copy</button></div>
+        <p>To save a GIF and a still image without opening a window, use <code>--gif</code>.</p>
+        <div class="code"><pre><code>python tools/replay.py relay_repair --gif runs/relay_repair.gif</code></pre><button type="button" data-copy>Copy</button></div>
+        <p>To train both models from scratch, run the five-seed comparison.</p>
+        <div class="code"><pre><code>python tools/run_matrix.py --only relay_repair --jobs 2 --output runs/relay_repair-study</code></pre><button type="button" data-copy>Copy</button></div>
+        <ul class="download-list">
+          <li><a href="https://github.com/MelancholicMelon/gnnrl-feasibilitystudy/tree/HEAD/benchmarks/relay_repair">Training scripts</a></li>
+          <li><a href="baseline.pt" download>Conventional weights</a></li>
+          <li><a href="gnn.pt" download>GNN weights</a></li>
+        </ul>
+      </section>
+    </div>
+    <section>
+      <h2>Results across five training seeds</h2>
+      <div class="table-scroll"><table>
+        <thead><tr><th scope="col">Model</th><th scope="col">Test return (mean ± SD)</th><th scope="col">Parameters</th><th scope="col">Training time per seed</th></tr></thead>
+        <tbody><tr><th scope="row">Conventional</th><td>0.53 ± 0</td><td>13,121</td><td>15.6 s</td></tr>
+<tr><th scope="row">Graph neural network</th><td>0.587 ± 0.00569</td><td>13,729</td><td>27.4 s</td></tr></tbody>
+      </table></div>
+      <p>For each seed, the checkpoint with the highest mean validation return gets 20 fresh test episodes. The table averages those episodes within each seed, then reports the mean and standard deviation of the five seed scores. Training time excludes validation and testing.</p>
+      <div class="figures">
+        <figure><a href="learning_curve.png"><img src="learning_curve.png" alt="Validation learning curves for both models" loading="lazy"></a><figcaption>Validation return as training progresses</figcaption></figure>
+        <figure><a href="paired_seeds.png"><img src="paired_seeds.png" alt="Paired held-out return and elapsed training time for each seed" loading="lazy"></a><figcaption>Held-out return and training time by seed</figcaption></figure>
+      </div>
+      <ul class="download-list"><li><a href="summary.csv">Summary CSV</a></li><li><a href="checkpoints.csv">Validation CSV</a></li><li><a href="heldout.csv">Held-out CSV</a></li></ul>
+    </section>
+    <section>
+      <h2>When the layout changes</h2>
+      <p>A bridge connects two clusters, and the relays at both ends of the bridge are down. The fixed rule picks the legal action with the best immediate payoff.</p>
+      <div class="detail-grid">
+        <figure class="player">
+          <img id="shifted-replay" src="shifted/replay.png" width="752" height="326" alt="Two policies on the same shifted layout" loading="lazy">
+          <figcaption><button type="button" data-replay="shifted-replay" data-gif="shifted/replay.gif" data-poster="shifted/replay.png" aria-pressed="false">Play GIF</button>
+          <a href="shifted/watch.html">Watch the guided comparison</a>
+          <a href="shifted/network.html">Inspect decisions</a></figcaption>
+        </figure>
+        <div>
+          <p>The replay uses shifted seed 40000 and the same saved policies as above.</p>
+          <div class="code"><pre><code>python tools/replay.py relay_repair --shifted</code></pre><button type="button" data-copy>Copy</button></div>
+        </div>
+      </div>
+      <p>Each of the five selected checkpoints plays 50 fresh episodes per distribution. The fixed rule plays those same 50 episodes once. The gap is the return left on the table compared with the exact solution for that episode.</p>
+      <div class="table-scroll"><table>
+        <thead><tr><th scope="col">Policy</th><th scope="col">Layout</th><th scope="col">Mean return</th><th scope="col">Mean gap</th><th scope="col">Optimal episodes</th></tr></thead>
+        <tbody><tr><th scope="row">Conventional</th><td>New</td><td>0.530</td><td>0.048</td><td>86.0%</td></tr>
+<tr><th scope="row">Graph network</th><td>New</td><td>0.570</td><td>0.008</td><td>80.0%</td></tr>
+<tr><th scope="row">Best immediate payoff</th><td>New</td><td>0.573</td><td>0.005</td><td>86.0%</td></tr>
+<tr><th scope="row">Conventional</th><td>Shifted</td><td>0.370</td><td>0.273</td><td>30.0%</td></tr>
+<tr><th scope="row">Graph network</th><td>Shifted</td><td>0.542</td><td>0.101</td><td>64.4%</td></tr>
+<tr><th scope="row">Best immediate payoff</th><td>Shifted</td><td>0.574</td><td>0.070</td><td>66.0%</td></tr></tbody>
+      </table></div>
+      <div class="figures"><figure><a href="layout_comparison.png"><img src="layout_comparison.png" alt="Return lost against an exact solution on new and shifted layouts" loading="lazy"></a><figcaption>Dots show results by training seed. The fixed rule has one result per layout group. A smaller gap is better.</figcaption></figure></div>
+      <ul class="download-list"><li><a href="layout_summary.csv">Layout summary CSV</a></li><li><a href="layout_episodes.csv">Episode CSV</a></li></ul>
+    </section>
+  </main>
+  <footer class="wrap site-footer"><a href="../../index.html#quick-start">Quick start</a>
+    <a href="https://github.com/MelancholicMelon/gnnrl-feasibilitystudy/blob/HEAD/docs/implementation.md">Implementation guide</a></footer>
+</body>
+</html>
