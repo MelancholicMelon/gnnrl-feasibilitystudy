@@ -94,9 +94,3 @@ python tools/report.py
 Training the full set takes 45.8 million environment steps. Each run gets a folder under `runs/full/` with its weights and episode logs. The figures and tables go in `runs/report/`. If a run stops early, add `--retry-incomplete` to restart it. The runner skips finished runs.
 
 At the end of each run, the training script tests two sets of weights on fresh seeds. One comes from the final checkpoint and the other from the checkpoint that did best on validation. Each GIF and trace shows one of those test episodes, using the best validation checkpoint from training seed 0.
-
-## Publish the docs
-
-In **Settings → Pages**, choose **Deploy from a branch** and select your branch and **/docs**. The same pages run on [localhost:8000](http://localhost:8000) with the preview command above. [GitHub Pages setup](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
-
-After training and generating a report, run `python tools/build_docs.py` to refresh the site. For edits to the page text, add `--html-only` to reuse the saved weights, GIFs, traces, and charts.
