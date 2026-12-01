@@ -102,9 +102,16 @@
 .trace-node[aria-pressed="true"] { background: var(--model); color: white; border-color: var(--model); }
 .trace-node.current-node { box-shadow: 0 0 0 2px var(--accent); }
 .trace-node.goal-node { box-shadow: 0 0 0 2px #ad761f; }
-.graph-node_choice .trace-node.context-node:not([aria-pressed="true"]) { background: #ead6a9; }
+.graph-node_choice .trace-node[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  outline: 2px dashed var(--graph);
+  outline-offset: 3px;
+}
+.graph-node_choice .trace-node.context-node { background: #ead6a9; }
 .graph-node_choice .trace-node.picked-node { background: var(--graph); color: white; }
 .graph-node_choice .trace-node.available-node { box-shadow: 0 0 0 2px var(--accent); }
+.graph-node_choice .trace-node:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 .graph-assignment .trace-node { width: 28px; border-radius: 2px; }
 .graph-grid .trace-node.agent-cell { outline: 2px solid #946019; outline-offset: 1px; }
 .graph-grid .trace-node:focus-visible { z-index: 1; outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -157,6 +164,7 @@ main > .trace-download { margin: 2.4rem 0; }
 #trace[data-guided] ~ .trace-download,
 #trace[data-guided]:not([data-scene="1"]) .trace-graph,
 #trace[data-guided]:is([data-scene="0"], [data-scene="3"]) .trace-inspection { display: none; }
+#trace[data-guided]:is([data-scene="0"], [data-scene="1"]) .trace-scene figcaption { visibility: hidden; }
 @media (max-width: 740px) {
   .trace-comparison { grid-template-columns: minmax(0, 1fr); }
 }

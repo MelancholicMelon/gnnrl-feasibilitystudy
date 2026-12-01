@@ -220,7 +220,7 @@ class ModelPanel {
       spread: "Each node gets five messages, one from every other node.",
       routing: "Blue marks the current node. Gold marks the goal. Each round uses the three roads touching a node.",
       assignment: "Blue marks the current worker. Links connect workers still in line to jobs that are still open.",
-      node_choice: "Blue outlines mark available choices. A filled node has already been selected. Gold shows a node's task status.",
+      node_choice: "Blue outlines mark available choices. Rust marks past moves, gold marks task status, and a dashed outline marks the node shown below.",
     };
     graph.append(header, map, element("p", "trace-graph-caption", descriptions[topology.kind]));
     panel.append(graph);
